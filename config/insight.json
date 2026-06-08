@@ -1,0 +1,52 @@
+{
+  "_comment": "Phase G Human Insight config",
+  "view_keywords": {
+    "bullish": [
+      "\u770b\u591a",
+      "\u4e70\u5165",
+      "\u589e\u6301",
+      "\u63a8\u8350",
+      "\u7a81\u7834",
+      "\u4e3b\u7ebf",
+      "\u8d85\u9884\u671f",
+      "\u4e0a\u8c03",
+      "\u9ad8\u666f\u6c14",
+      "\u503c\u5f97\u5173\u6ce8"
+    ],
+    "bearish": [
+      "\u770b\u7a7a",
+      "\u51cf\u6301",
+      "\u56de\u907f",
+      "\u98ce\u9669",
+      "\u4e0b\u8c03",
+      "\u4e0d\u53ca\u9884\u671f",
+      "\u8c28\u614e",
+      "\u8ffd\u9ad8",
+      "\u9000\u6f6e"
+    ],
+    "neutral": [
+      "\u4e2d\u6027",
+      "\u89c2\u5bdf",
+      "\u7b49\u5f85",
+      "\u9700\u786e\u8ba4"
+    ]
+  },
+  "impact": {
+    "base_score": 50,
+    "conviction_step": 8,
+    "stock_match_bonus": 10,
+    "label_match_bonus": 6,
+    "max_score": 100,
+    "min_score": 0
+  },
+  "validity_days": {
+    "intraday": 1,
+    "research": 10,
+    "strategy": 5,
+    "default": 3
+  },
+  "limits": {
+    "advisor_insight_limit": 5,
+    "query_limit": 20
+  }
+}

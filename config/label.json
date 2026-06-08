@@ -1,0 +1,11 @@
+{
+  "_comment": "Label Strength 计算配置",
+  "weights": {
+    "avg_change_pct": 0.40,
+    "up_ratio": 0.30,
+    "amount": 0.30
+  },
+  "min_stocks": 2,
+  "leader_count": 5,
+  "change_pct_scale": 5.0
+}

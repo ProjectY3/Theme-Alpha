@@ -1,0 +1,20 @@
+{
+  "analyst_insights": [
+    {
+      "date": "2026-06-05",
+      "theme": "AI",
+      "analyst": "YourName",
+      "title": "Daily theme judgment",
+      "content": "Plain-language summary of today's analyst view.",
+      "theme_view": "neutral",
+      "theme_judgment": "Which theme or mainline is strongest, and why.",
+      "risk_tip": "What would invalidate this view or require lowering position size.",
+      "conviction": 3,
+      "source_type": "manual",
+      "source_ref": "",
+      "metadata": {
+        "session": "post_market"
+      }
+    }
+  ]
+}

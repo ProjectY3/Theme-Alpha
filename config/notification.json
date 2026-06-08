@@ -1,0 +1,23 @@
+{
+  "channels": {
+    "feishu": {
+      "enabled": false,
+      "webhook_env": "FEISHU_WEBHOOK_URL",
+      "card_template": "default"
+    },
+    "telegram": {
+      "enabled": false
+    },
+    "email": {
+      "enabled": false
+    }
+  },
+  "rules": {
+    "send_market_change": true,
+    "send_buy_signal": true,
+    "send_sell_signal": true,
+    "send_risk_signal": true,
+    "send_daily_summary": true,
+    "min_level": "info"
+  }
+}

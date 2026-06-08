@@ -1,0 +1,23 @@
+{
+  "theme_name": "robotics",
+  "display_name": "机器人",
+  "description": "机器人与智能制造产业链，覆盖核心零部件、本体、系统集成",
+  "index_method": "equal_weight",
+  "stocks": [
+    {"code": "300124", "name": "汇川技术", "market": "sz"},
+    {"code": "002747", "name": "埃斯顿", "market": "sz"},
+    {"code": "688017", "name": "绿的谐波", "market": "sh"},
+    {"code": "300607", "name": "拓斯达", "market": "sz"},
+    {"code": "002472", "name": "双环传动", "market": "sz"},
+    {"code": "603728", "name": "鸣志电器", "market": "sh"},
+    {"code": "688188", "name": "柏楚电子", "market": "sh"},
+    {"code": "003021", "name": "兆威机电", "market": "sz"},
+    {"code": "300503", "name": "昊志机电", "market": "sz"},
+    {"code": "002050", "name": "三花智控", "market": "sz"},
+    {"code": "688686", "name": "奥普特", "market": "sh"},
+    {"code": "688320", "name": "禾川科技", "market": "sh"},
+    {"code": "688160", "name": "步科股份", "market": "sh"},
+    {"code": "002979", "name": "雷赛智能", "market": "sz"},
+    {"code": "688255", "name": "凯尔达", "market": "sh"}
+  ]
+}

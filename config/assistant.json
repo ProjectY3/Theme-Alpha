@@ -1,0 +1,7 @@
+{
+  "_comment": "Phase I assistant runtime config",
+  "delivery": {
+    "cooldown_minutes": 0,
+    "limit": 20
+  }
+}

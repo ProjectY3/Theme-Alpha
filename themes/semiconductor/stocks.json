@@ -1,0 +1,23 @@
+{
+  "theme_name": "semiconductor",
+  "display_name": "半导体",
+  "description": "半导体产业链核心标的，覆盖设计、制造、封测、设备、材料",
+  "index_method": "equal_weight",
+  "stocks": [
+    {"code": "688981", "name": "中芯国际", "market": "sh"},
+    {"code": "002371", "name": "北方华创", "market": "sz"},
+    {"code": "603501", "name": "韦尔股份", "market": "sh"},
+    {"code": "603986", "name": "兆易创新", "market": "sh"},
+    {"code": "600584", "name": "长电科技", "market": "sh"},
+    {"code": "002049", "name": "紫光国微", "market": "sz"},
+    {"code": "300782", "name": "卓胜微", "market": "sz"},
+    {"code": "300661", "name": "圣邦股份", "market": "sz"},
+    {"code": "688008", "name": "澜起科技", "market": "sh"},
+    {"code": "688012", "name": "中微公司", "market": "sh"},
+    {"code": "688787", "name": "海天瑞声", "market": "sh"},
+    {"code": "688521", "name": "芯原股份", "market": "sh"},
+    {"code": "688256", "name": "寒武纪", "market": "sh"},
+    {"code": "688041", "name": "海光信息", "market": "sh"},
+    {"code": "688396", "name": "华峰测控", "market": "sh"}
+  ]
+}

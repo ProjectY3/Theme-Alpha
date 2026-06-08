@@ -1,0 +1,24 @@
+{
+  "limits": {
+    "mainline_limit": 3,
+    "ready_limit": 5,
+    "confirm_limit": 5,
+    "avoid_limit": 5,
+    "news_limit": 5,
+    "insight_limit": 5,
+    "feishu_alert_limit": 8
+  },
+  "thresholds": {
+    "mainline_strength_min": 60,
+    "news_impact_min": 60,
+    "insight_conviction_min": 4,
+    "insight_impact_min": 60,
+    "critical_score_min": 90
+  },
+  "feishu": {
+    "enabled": true,
+    "webhook_env_var": "FEISHU_WEBHOOK_URL",
+    "title": "Theme Alpha Intraday Alerts",
+    "color": "blue"
+  }
+}
