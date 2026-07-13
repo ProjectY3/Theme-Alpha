@@ -268,8 +268,10 @@ def advisor_to_markdown(report: dict) -> str:
             change = line.get("rank_change", 0)
             arrow = f" \u2191{change}" if change > 0 else f" \u2193{abs(change)}" if change < 0 else ""
             leaders = "\u3001".join(line.get("leader_names") or [])
-            tail = f" | {_t('\\u9f99\\u5934')}: {leaders}" if leaders else ""
-            lines.append(f"- {line.get('label')} | {_t('\\u5f3a\\u5ea6')} {line.get('strength', 0):.1f}{arrow}{tail}")
+            dragon_label = _t('\u9f99\u5934')
+            strength_label = _t('\u5f3a\u5ea6')
+            tail = f" | {dragon_label}: {leaders}" if leaders else ""
+            lines.append(f"- {line.get('label')} | {strength_label} {line.get('strength', 0):.1f}{arrow}{tail}")
     else:
         lines.append("- " + _t("\u6682\u65e0\u660e\u786e\u4e3b\u7ebf"))
     lines.append("")
@@ -362,26 +364,9 @@ def generate_advisor_feishu_card(report: dict, report_path: str | None = None) -
 
 
 def send_advisor_feishu_card(card: dict) -> bool:
-    cfg = load_advisor_config()
-    webhook_url = os.environ.get(cfg["feishu"]["webhook_env_var"])
-    if not webhook_url:
-        print("[Advisor] Feishu webhook not configured, skip push")
-        return False
-    try:
-        import requests
-
-        response = requests.post(webhook_url, json=card, timeout=10)
-        if response.status_code != 200:
-            print(f"[Advisor] Feishu push failed: HTTP {response.status_code}")
-            return False
-        result = response.json()
-        ok = result.get("StatusCode") == 0 or result.get("code") == 0
-        if not ok:
-            print(f"[Advisor] Feishu push failed: {result}")
-        return ok
-    except Exception as exc:
-        print(f"[Advisor] Feishu push exception: {exc}")
-        return False
+    """发送飞书卡片消息（统一通道）"""
+    from theme_alpha.engines.channels.feishu import send_card_via_api
+    return send_card_via_api(card)
 
 
 def generate_advisor_report(theme: str, date: str | None = None, push_feishu: bool = True, output_path: str | None = None) -> str:

@@ -1,8 +1,8 @@
 """Market Risk Engine — 大盘监控与红绿灯状态机"""
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
-import akshare as ak
+import baostock as bs
 import pandas as pd
 
 from theme_alpha.config import load_market_config
@@ -11,19 +11,51 @@ from theme_alpha.database.db import (
 )
 
 
+def _akshare_code_to_baostock(code: str) -> str:
+    """akshare 的指数代码 → baostock 格式
+
+    akshare: "000001" → baostock: "sh.000001"
+    akshare: "399006" → baostock: "sz.399006"
+    """
+    if code.startswith("39"):
+        return f"sz.{code}"
+    return f"sh.{code}"
+
+
 def fetch_index_change(code: str) -> Optional[float]:
     """获取指数最新涨跌幅。失败返回 None"""
     try:
-        df = ak.stock_zh_index_daily_em(symbol=code)
+        bs_code = _akshare_code_to_baostock(code)
+        end_date = datetime.now().strftime("%Y-%m-%d")
+        start_date = (datetime.now() - timedelta(days=10)).strftime("%Y-%m-%d")
+
+        rs = bs.query_history_k_data_plus(
+            bs_code,
+            "date,close",
+            start_date=start_date,
+            end_date=end_date,
+            frequency="d",
+            adjustflag="3"
+        )
+        if rs.error_code != '0':
+            print(f"  [WARN] baostock query error: {rs.error_msg}")
+            return None
+
+        df = rs.get_data()
         if df is None or df.empty:
             return None
+
         df = df.sort_values("date")
-        last = df.iloc[-1]
-        prev = df.iloc[-2] if len(df) >= 2 else None
-        if prev is None:
+        if len(df) < 2:
             return None
-        change = (last["close"] - prev["close"]) / prev["close"] * 100
-        return round(float(change), 2)
+
+        last = float(df.iloc[-1]["close"])
+        prev = float(df.iloc[-2]["close"])
+        if prev == 0:
+            return None
+
+        change = (last - prev) / prev * 100
+        return round(change, 2)
     except Exception as e:
         print(f"  [WARN] 指数 {code} 获取失败: {e}")
         return None
@@ -69,28 +101,37 @@ def evaluate_market() -> dict:
     config = load_market_config()
     indices = config["indices"]
 
-    print("[Market Engine] 获取大盘指数...")
-    changes = {}
-    for key, info in indices.items():
-        change = fetch_index_change(info["code"])
-        if change is not None:
-            print(f"  {info['name']}({info['code']}): {change:+.2f}%")
-        changes[key] = change
+    # baostock login
+    lg = bs.login()
+    if lg.error_code != '0':
+        print(f"[Market Engine] baostock login failed: {lg.error_msg}")
+        return {"date": datetime.now().strftime("%Y-%m-%d"), "status": "UNKNOWN", "error": lg.error_msg}
 
-    status, detail = classify_status(changes, config)
-    date = datetime.now().strftime("%Y-%m-%d")
+    try:
+        print("[Market Engine] 获取大盘指数...")
+        changes = {}
+        for key, info in indices.items():
+            change = fetch_index_change(info["code"])
+            if change is not None:
+                print(f"  {info['name']}({info['code']}): {change:+.2f}%")
+            changes[key] = change
 
-    print(f"[Market Engine] 当前状态: {status}")
-    print(f"  详情: {detail}")
+        status, detail = classify_status(changes, config)
+        date = datetime.now().strftime("%Y-%m-%d")
 
-    save_market_status(date, status, changes, detail)
+        print(f"[Market Engine] 当前状态: {status}")
+        print(f"  详情: {detail}")
 
-    return {
-        "date": date,
-        "status": status,
-        "changes": changes,
-        "detail": detail,
-    }
+        save_market_status(date, status, changes, detail)
+
+        return {
+            "date": date,
+            "status": status,
+            "changes": changes,
+            "detail": detail,
+        }
+    finally:
+        bs.logout()
 
 
 def is_buy_blocked() -> bool:

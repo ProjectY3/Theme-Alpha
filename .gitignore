@@ -16,3 +16,6 @@ frontend/.test-build/
 frontend/.test-build-assistant/
 .DS_Store
 Thumbs.db
+logs/
+outputs/
+data/cache/

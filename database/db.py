@@ -385,6 +385,61 @@ def init_db():
         cursor.execute("ALTER TABLE label_strength ADD COLUMN confidence TEXT DEFAULT 'normal'")
         print("[DB Migration] 添加 label_strength.confidence 字段")
 
+    # Setup追踪表
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS setup_records (
+            setup_id TEXT PRIMARY KEY,
+            push_time TEXT NOT NULL,
+            push_date TEXT NOT NULL,
+            code TEXT NOT NULL,
+            name TEXT NOT NULL,
+            sector TEXT NOT NULL,
+            setup_type TEXT NOT NULL,
+            priority INTEGER NOT NULL,
+            push_price REAL NOT NULL,
+            entry_price_low REAL,
+            entry_price_high REAL,
+            stop_loss_price REAL,
+            trigger_reason TEXT,
+            market_strength TEXT,
+            emotion_level TEXT,
+            close_price REAL,
+            max_price REAL,
+            min_price REAL,
+            mfe REAL,
+            mae REAL,
+            close_return REAL,
+            is_stop_loss BOOLEAN,
+            is_target_hit BOOLEAN,
+            result_status TEXT,
+            failure_reason TEXT,
+            updated_time TEXT
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS setup_daily_stats (
+            date TEXT NOT NULL,
+            setup_type TEXT NOT NULL,
+            total_count INTEGER NOT NULL,
+            win_count INTEGER NOT NULL,
+            loss_count INTEGER NOT NULL,
+            flat_count INTEGER NOT NULL,
+            avg_return REAL,
+            max_return REAL,
+            min_return REAL,
+            total_return REAL,
+            win_rate REAL,
+            avg_win REAL,
+            avg_loss REAL,
+            profit_loss_ratio REAL,
+            avg_mfe REAL,
+            avg_mae REAL,
+            stop_loss_rate REAL,
+            PRIMARY KEY (date, setup_type)
+        )
+    """)
+
     conn.commit()
     conn.close()
 

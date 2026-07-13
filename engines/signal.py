@@ -207,11 +207,22 @@ def run_all_signals(theme: str) -> dict:
     """运行所有信号生成"""
     init_db()
     print(f"[Signal Engine] 运行 {theme} 信号生成...")
-    return {
+
+    # 基础信号
+    result = {
         "buy": generate_buy_signals(theme),
         "sell": generate_sell_signals(theme),
         "risk": generate_risk_signals(theme),
     }
+
+    # 量价信号引擎
+    from theme_alpha.engines.volume_price import generate_volume_price_signals
+    vp_result = generate_volume_price_signals(theme)
+    result["buy"].extend(vp_result["buy"])
+    result["sell"].extend(vp_result["sell"])
+    result["risk"].extend(vp_result["risk"])
+
+    return result
 
 
 if __name__ == "__main__":

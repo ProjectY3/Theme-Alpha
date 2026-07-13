@@ -1,0 +1,7 @@
+{
+  "emergency_mode": false,
+  "max_pushes_per_stock_per_day": 1,
+  "reason": "已关闭: P0修复完成, Trend Mode进入Paper Trading",
+  "enabled_at": "2026-07-01T10:35:00",
+  "disable_when": "状态机测试通过且无重复推送"
+}

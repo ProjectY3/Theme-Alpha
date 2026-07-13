@@ -352,26 +352,9 @@ def generate_assistant_feishu_card(messages: list[dict], theme: str, date: str |
 
 
 def send_assistant_feishu_card(card: dict, webhook_env_var: str = "FEISHU_WEBHOOK_URL") -> bool:
-    """Send an assistant Feishu card. Missing webhook is a safe no-op."""
-    webhook_url = os.environ.get(webhook_env_var)
-    if not webhook_url:
-        print("[Assistant] FEISHU_WEBHOOK_URL not configured; skip push")
-        return False
-    data = json.dumps(card, ensure_ascii=False).encode("utf-8")
-    req = request.Request(
-        webhook_url,
-        data=data,
-        headers={"Content-Type": "application/json; charset=utf-8"},
-        method="POST",
-    )
-    try:
-        with request.urlopen(req, timeout=10) as resp:
-            body = resp.read().decode("utf-8", errors="ignore")
-            print(f"[Assistant] Feishu response: {body[:200]}")
-        return True
-    except (error.URLError, TimeoutError) as exc:
-        print(f"[Assistant] Feishu push failed: {exc}")
-        return False
+    """发送飞书卡片消息（统一通道）"""
+    from theme_alpha.engines.channels.feishu import send_card_via_api
+    return send_card_via_api(card)
 
 
 def is_assistant_push_cooling_down(latest_pushed_at: str | None, cooldown_minutes: int,
