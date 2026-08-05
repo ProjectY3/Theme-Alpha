@@ -23,8 +23,8 @@ test("assistant labels use plain Chinese session and priority text", () => {
 
 test("fetchAssistantMessages applies filters and returns messages", async () => {
   const calls = [];
-  const fetcher = async (url) => {
-    calls.push(url);
+  const fetcher = async (url, init) => {
+    calls.push([url, init]);
     return {
       ok: true,
       json: async () => ({
@@ -60,9 +60,10 @@ test("fetchAssistantMessages applies filters and returns messages", async () => 
   });
 
   assert.equal(
-    calls[0],
+    calls[0][0],
     "http://api.test/assistant/messages?theme=AI&session=intraday&limit=20",
   );
+  assert.equal(calls[0][1], undefined);
   assert.equal(result.total, 1);
   assert.equal(result.messages[0].title, "READY: 顺络电子");
 });
