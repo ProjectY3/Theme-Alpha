@@ -1,8 +1,52 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import api from "../.test-build/api.js";
 import marketOverview from "../.test-build/market-overview.js";
 
 const { buildMarketOverview, fetchMarketOverview } = marketOverview;
+const { buildResearchStateCounts, fetchAdvisorReport } = api;
+
+test("buildResearchStateCounts maps intraday advisor arrays to the four research states", () => {
+  const counts = buildResearchStateCounts({
+    intraday: {
+      ready: [{ id: 1 }, { id: 2 }],
+      confirm: [{ id: 3 }],
+      wait: [{ id: 4 }, { id: 5 }, { id: 6 }],
+      avoid: [{ id: 7 }],
+    },
+  });
+
+  assert.deepEqual(counts, [
+    { key: "ready", label: "Ready Evidence", count: 2 },
+    { key: "confirm", label: "Needs Confirmation", count: 1 },
+    { key: "wait", label: "Monitoring", count: 3 },
+    { key: "avoid", label: "Risk Flagged", count: 1 },
+  ]);
+});
+
+test("buildResearchStateCounts returns zero counts when advisor arrays are missing", () => {
+  assert.deepEqual(buildResearchStateCounts({}), [
+    { key: "ready", label: "Ready Evidence", count: 0 },
+    { key: "confirm", label: "Needs Confirmation", count: 0 },
+    { key: "wait", label: "Monitoring", count: 0 },
+    { key: "avoid", label: "Risk Flagged", count: 0 },
+  ]);
+});
+
+test("fetchAdvisorReport requests the themed advisor report with GET semantics", async () => {
+  const calls = [];
+  const report = { date: "2026-06-05", theme: "AI", summary: "report" };
+  const fetcher = async (...args) => {
+    calls.push(args);
+    return { ok: true, json: async () => report };
+  };
+
+  assert.deepEqual(
+    await fetchAdvisorReport({ baseUrl: "http://api.test/", theme: "AI", fetcher }),
+    report,
+  );
+  assert.deepEqual(calls, [["http://api.test/daily-report/advisor?theme=AI"]]);
+});
 
 test("buildMarketOverview normalizes status, position advice, and index rows", () => {
   const overview = buildMarketOverview({
@@ -79,7 +123,7 @@ test("fetchMarketOverview loads latest status and bounded history with an inject
             { date: "2026-06-04", status: "GREEN", sh_change: 0.4 },
             { date: "2026-06-05", status: "YELLOW", sh_change: -0.9 },
           ],
-          total: 2,
+          total: 27,
         }),
       };
     }
@@ -98,6 +142,7 @@ test("fetchMarketOverview loads latest status and bounded history with an inject
   ]);
   assert.equal(overview.status, "YELLOW");
   assert.equal(overview.history.length, 2);
+  assert.equal(overview.recordCount, 27);
   assert.equal(overview.history[0].status, "GREEN");
 });
 
@@ -124,5 +169,6 @@ test("fetchMarketOverview keeps latest status when history is unavailable", asyn
 
   assert.equal(overview.status, "ORANGE");
   assert.equal(overview.history.length, 0);
+  assert.equal(overview.recordCount, null);
   assert.equal(overview.indices.find((index) => index.key === "cyb").changePct, -2.1);
 });

@@ -37,6 +37,7 @@ export interface MarketOverview {
   detail: string;
   message: string | null;
   history: MarketOverviewHistoryPoint[];
+  recordCount: number | null;
 }
 
 export interface MarketHistoryResponse {
@@ -114,6 +115,7 @@ const POSITION_ADVICE: Record<MarketStatusCode, MarketPositionAdvice> = {
 export function buildMarketOverview(
   rawStatus: RawMarketStatus | null | undefined,
   rawHistory: RawMarketStatus[] = [],
+  recordCount: number | null = rawHistory.length,
 ): MarketOverview {
   const status = normalizeStatus(rawStatus?.status);
   const indices = MARKET_INDEXES.map(({ key, label }) => {
@@ -142,6 +144,7 @@ export function buildMarketOverview(
     weakestIndex: ranked[ranked.length - 1] ?? null,
     detail: rawStatus?.detail ?? "",
     message: rawStatus?.message ?? null,
+    recordCount,
     history: rawHistory.map((point) => ({
       date: point.date ?? null,
       status: normalizeStatus(point.status),
@@ -165,9 +168,9 @@ export async function fetchMarketOverview(
   const history = await requestJson<MarketHistoryResponse>(
     fetcher,
     `${baseUrl}/market/history?days=${encodeURIComponent(String(historyDays))}`,
-  ).catch(() => ({ data: [], total: 0 }));
+  ).catch(() => null);
 
-  return buildMarketOverview(status, history.data ?? []);
+  return buildMarketOverview(status, history?.data ?? [], history?.total ?? null);
 }
 
 async function requestJson<T>(fetcher: Fetcher, url: string): Promise<T> {
