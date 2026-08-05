@@ -3,9 +3,9 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 export type AdvisorResearchState = "ready" | "confirm" | "wait" | "avoid";
 
 export interface AdvisorReport {
-  date?: string;
+  date?: string | null;
   theme?: string;
-  confidence?: number;
+  confidence?: "low" | "normal" | "high";
   summary?: string;
   intraday?: Partial<Record<AdvisorResearchState, unknown[]>>;
 }

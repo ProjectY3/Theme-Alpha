@@ -48,6 +48,20 @@ test("fetchAdvisorReport requests the themed advisor report with GET semantics",
   assert.deepEqual(calls, [["http://api.test/daily-report/advisor?theme=AI"]]);
 });
 
+test("fetchAdvisorReport rejects failed responses with the response status", async () => {
+  await assert.rejects(
+    fetchAdvisorReport({
+      baseUrl: "http://api.test",
+      fetcher: async () => ({
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "temporarily unavailable" }),
+      }),
+    }),
+    /503/,
+  );
+});
+
 test("buildMarketOverview normalizes status, position advice, and index rows", () => {
   const overview = buildMarketOverview({
     date: "2026-06-05",
