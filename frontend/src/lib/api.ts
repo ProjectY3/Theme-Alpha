@@ -1,5 +1,67 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
+export type AdvisorResearchState = "ready" | "confirm" | "wait" | "avoid";
+
+export interface AdvisorReport {
+  date?: string | null;
+  theme?: string;
+  confidence?: "low" | "normal" | "high";
+  summary?: string;
+  intraday?: Partial<Record<AdvisorResearchState, unknown[]>>;
+}
+
+export interface ResearchStateCount {
+  key: AdvisorResearchState;
+  label: string;
+  count: number;
+}
+
+export interface FetchAdvisorReportOptions {
+  baseUrl?: string;
+  theme?: string;
+  fetcher?: (url: string) => Promise<{
+    ok: boolean;
+    status?: number;
+    json: () => Promise<unknown>;
+  }>;
+}
+
+const RESEARCH_STATE_LABELS: Record<AdvisorResearchState, string> = {
+  ready: "Ready Evidence",
+  confirm: "Needs Confirmation",
+  wait: "Monitoring",
+  avoid: "Risk Flagged",
+};
+
+export function buildResearchStateCounts(report: AdvisorReport | null): ResearchStateCount[] {
+  return (Object.keys(RESEARCH_STATE_LABELS) as AdvisorResearchState[]).map((key) => ({
+    key,
+    label: RESEARCH_STATE_LABELS[key],
+    count: report?.intraday?.[key]?.length ?? 0,
+  }));
+}
+
+export function buildResearchStateSummary(report: AdvisorReport | null): string {
+  if (!report) return "Advisor output unavailable";
+  return buildResearchStateCounts(report)
+    .map((state) => `${state.label}: ${state.count}`)
+    .join(" · ");
+}
+
+export async function fetchAdvisorReport(
+  options: FetchAdvisorReportOptions = {},
+): Promise<AdvisorReport> {
+  const baseUrl = (options.baseUrl ?? API_BASE).replace(/\/$/, "");
+  const theme = options.theme ?? "AI";
+  const fetcher = options.fetcher ?? fetch;
+  const url = `${baseUrl}/daily-report/advisor?theme=${encodeURIComponent(theme)}`;
+  const response = await fetcher(url);
+  if (!response.ok) {
+    throw new Error(`Advisor report request failed (${response.status ?? "unknown"}): ${url}`);
+  }
+  return response.json() as Promise<AdvisorReport>;
+}
+
 export interface Theme {
   name: string;
   display_name: string;

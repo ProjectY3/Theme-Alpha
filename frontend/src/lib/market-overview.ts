@@ -37,6 +37,7 @@ export interface MarketOverview {
   detail: string;
   message: string | null;
   history: MarketOverviewHistoryPoint[];
+  recordCount: number | null;
 }
 
 export interface MarketHistoryResponse {
@@ -114,6 +115,7 @@ const POSITION_ADVICE: Record<MarketStatusCode, MarketPositionAdvice> = {
 export function buildMarketOverview(
   rawStatus: RawMarketStatus | null | undefined,
   rawHistory: RawMarketStatus[] = [],
+  recordCount: number | null = rawHistory.length,
 ): MarketOverview {
   const status = normalizeStatus(rawStatus?.status);
   const indices = MARKET_INDEXES.map(({ key, label }) => {
@@ -142,6 +144,7 @@ export function buildMarketOverview(
     weakestIndex: ranked[ranked.length - 1] ?? null,
     detail: rawStatus?.detail ?? "",
     message: rawStatus?.message ?? null,
+    recordCount,
     history: rawHistory.map((point) => ({
       date: point.date ?? null,
       status: normalizeStatus(point.status),
@@ -161,13 +164,17 @@ export async function fetchMarketOverview(
   const fetcher = options.fetcher ?? fetch;
   const historyDays = options.historyDays ?? 30;
 
-  const status = await requestJson<RawMarketStatus>(fetcher, `${baseUrl}/market/status`);
-  const history = await requestJson<MarketHistoryResponse>(
-    fetcher,
-    `${baseUrl}/market/history?days=${encodeURIComponent(String(historyDays))}`,
-  ).catch(() => ({ data: [], total: 0 }));
+  const [statusResult, historyResult] = await Promise.allSettled([
+    requestJson<RawMarketStatus>(fetcher, `${baseUrl}/market/status`),
+    requestJson<MarketHistoryResponse>(
+      fetcher,
+      `${baseUrl}/market/history?days=${encodeURIComponent(String(historyDays))}`,
+    ),
+  ]);
+  const status = statusResult.status === "fulfilled" ? statusResult.value : null;
+  const history = historyResult.status === "fulfilled" ? historyResult.value : null;
 
-  return buildMarketOverview(status, history.data ?? []);
+  return buildMarketOverview(status, history?.data ?? [], history?.total ?? null);
 }
 
 async function requestJson<T>(fetcher: Fetcher, url: string): Promise<T> {
