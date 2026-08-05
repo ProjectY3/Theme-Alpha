@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   AdvisorReport,
   buildResearchStateCounts,
+  buildResearchStateSummary,
   fetchAdvisorReport,
   fetchSignals,
 } from "@/lib/api";
@@ -12,6 +13,7 @@ import {
   AssistantSummaryResponse,
   fetchAssistantMessages,
   fetchAssistantSummary,
+  getAssistantRecordsMessage,
 } from "@/lib/assistant-messages";
 import { fetchMarketOverview, MarketOverview } from "@/lib/market-overview";
 import { RevealSection } from "./reveal-section";
@@ -54,6 +56,8 @@ export function ReportSection() {
   }, []);
 
   const researchStates = buildResearchStateCounts(advisor);
+  const researchStateSummary = buildResearchStateSummary(advisor);
+  const assistantRecordsMessage = getAssistantRecordsMessage(assistantMessages);
   const latestDate = advisor?.date ?? overview?.date ?? "Unavailable";
 
   return (
@@ -93,7 +97,7 @@ export function ReportSection() {
               <div>
                 <div className="text-sm text-white/40 mb-2">Advisor Summary</div>
                 <p className="text-sm leading-relaxed text-white/75">
-                  {advisor?.summary || "Advisor output unavailable"}
+                  {researchStateSummary}
                 </p>
               </div>
             </div>
@@ -141,21 +145,19 @@ export function ReportSection() {
                 {assistantSummary?.total ?? "Unavailable"}
               </span>
             </div>
-            {assistantMessages === null ? (
-              <p className="text-sm text-white/40">Assistant records unavailable</p>
-            ) : assistantMessages.length === 0 ? (
-              <p className="text-sm text-white/40">No assistant records available</p>
+            {assistantRecordsMessage ? (
+              <p className="text-sm text-white/40">{assistantRecordsMessage}</p>
             ) : (
               <div className="space-y-3">
-                {assistantMessages.slice(0, 3).map((message, index) => (
+                {assistantMessages?.slice(0, 3).map((message, index) => (
                   <article
-                    key={message.id ?? `${message.title}-${index}`}
+                    key={message.id ?? `${message.session}-${message.created_at ?? message.date}-${index}`}
                     className="rounded-xl ring-1 ring-white/10 bg-white/[0.04] px-4 py-3"
                   >
-                    <h4 className="text-sm font-medium text-white">{message.title}</h4>
+                    <h4 className="text-sm font-medium text-white">Assistant record {index + 1}</h4>
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/45">
-                      <span>Source: {message.source}</span>
-                      <span>Status: {message.status}</span>
+                      <span>Session: {message.session}</span>
+                      <span>Recorded: {message.created_at ?? message.date}</span>
                     </div>
                   </article>
                 ))}

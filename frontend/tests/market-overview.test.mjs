@@ -4,7 +4,7 @@ import api from "../.test-build/api.js";
 import marketOverview from "../.test-build/market-overview.js";
 
 const { buildMarketOverview, fetchMarketOverview } = marketOverview;
-const { buildResearchStateCounts, fetchAdvisorReport } = api;
+const { buildResearchStateCounts, buildResearchStateSummary, fetchAdvisorReport } = api;
 
 test("buildResearchStateCounts maps intraday advisor arrays to the four research states", () => {
   const counts = buildResearchStateCounts({
@@ -31,6 +31,30 @@ test("buildResearchStateCounts returns zero counts when advisor arrays are missi
     { key: "wait", label: "Monitoring", count: 0 },
     { key: "avoid", label: "Risk Flagged", count: 0 },
   ]);
+});
+
+test("buildResearchStateSummary uses only bounded research state labels and counts", () => {
+  const summary = buildResearchStateSummary({
+    summary: "READY / CONFIRM / AVOID: raw terminal text must not be displayed",
+    intraday: {
+      ready: [{ id: 1 }, { id: 2 }],
+      confirm: [{ id: 3 }],
+      wait: [],
+      avoid: [{ id: 4 }, { id: 5 }, { id: 6 }],
+    },
+  });
+
+  assert.equal(
+    summary,
+    "Ready Evidence: 2 · Needs Confirmation: 1 · Monitoring: 0 · Risk Flagged: 3",
+  );
+  assert.equal(summary.includes("READY"), false);
+  assert.equal(summary.includes("CONFIRM"), false);
+  assert.equal(summary.includes("AVOID"), false);
+});
+
+test("buildResearchStateSummary reports unavailable advisor output exactly", () => {
+  assert.equal(buildResearchStateSummary(null), "Advisor output unavailable");
 });
 
 test("fetchAdvisorReport requests the themed advisor report with GET semantics", async () => {

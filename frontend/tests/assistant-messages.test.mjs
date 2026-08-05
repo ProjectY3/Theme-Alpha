@@ -7,10 +7,33 @@ const {
   ASSISTANT_SESSION_LABEL,
   fetchAssistantSummary,
   fetchAssistantMessages,
+  getAssistantRecordsMessage,
   generateAssistantMessages,
   markAssistantMessageRead,
   runAssistantMessages,
 } = assistantMessages;
+
+test("getAssistantRecordsMessage returns bounded empty and unavailable copy", () => {
+  assert.equal(getAssistantRecordsMessage(null), "Assistant records unavailable");
+  assert.equal(getAssistantRecordsMessage([]), "No assistant records available");
+  assert.equal(
+    getAssistantRecordsMessage([
+      {
+        date: "2026-06-05",
+        theme: "AI",
+        session: "intraday",
+        priority: "info",
+        title: "READY: raw text",
+        body: "raw text",
+        action: "raw text",
+        reason: "raw text",
+        source: "raw text",
+        status: "new",
+      },
+    ]),
+    null,
+  );
+});
 
 test("assistant labels use plain Chinese session and priority text", () => {
   assert.equal(ASSISTANT_SESSION_LABEL.pre_market, "盘前");

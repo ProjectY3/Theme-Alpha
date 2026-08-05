@@ -41,6 +41,13 @@ export function buildResearchStateCounts(report: AdvisorReport | null): Research
   }));
 }
 
+export function buildResearchStateSummary(report: AdvisorReport | null): string {
+  if (!report) return "Advisor output unavailable";
+  return buildResearchStateCounts(report)
+    .map((state) => `${state.label}: ${state.count}`)
+    .join(" · ");
+}
+
 export async function fetchAdvisorReport(
   options: FetchAdvisorReportOptions = {},
 ): Promise<AdvisorReport> {
