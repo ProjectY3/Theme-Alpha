@@ -43,12 +43,11 @@ function generateAnalysis(overview: MarketOverview | null, report: DailyReport |
     const top = report.theme_strength_top[0];
     parts.push(`主题强度方面，${THEME_DISPLAY[top.theme] || top.theme}板块领先（强度 ${top.strength_score.toFixed(1)}），建议重点关注。`);
   }
-  const buyCount = signals.filter((s) => s.signal_type === "buy").length;
+  const opportunityCount = signals.filter((s) => s.signal_type === "buy").length;
   const riskCount = signals.filter((s) => s.signal_type === "risk").length;
-  if (buyCount > 0) parts.push(`系统触发 ${buyCount} 个买入信号。`);
-  if (riskCount > 0) parts.push(`${riskCount} 个风险提示需注意。`);
-  if (buyCount === 0 && riskCount === 0) parts.push("今日无新增交易信号。");
-  parts.push("以上为 AI 系统自动分析，仅供参考，不构成投资建议。");
+  if (opportunityCount > 0) parts.push(`系统识别 ${opportunityCount} 个机会证据。`);
+  if (riskCount > 0) parts.push(`${riskCount} 个风险证据待评估。`);
+  if (opportunityCount === 0 && riskCount === 0) parts.push("今日无新增证据触发。");
   return parts.join("");
 }
 
@@ -80,7 +79,12 @@ export function ReportSection() {
   return (
     <div className="w-full max-w-4xl mx-auto px-6 py-20 text-white">
       <div className="flex items-center gap-3 mb-8">
-        <h2 className="text-3xl font-bold tracking-tight">每日复盘</h2>
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Intelligence Report</h2>
+          <p className="mt-1.5 text-sm text-white/40">
+            市场情报分析 · 每日自动生成
+          </p>
+        </div>
         <span className="text-sm text-white/40 ml-auto font-mono">
           {report?.date || overview?.date || "—"}
         </span>
@@ -103,8 +107,8 @@ export function ReportSection() {
             <p className="text-sm text-white/70 leading-relaxed">{analysis}</p>
           </div>
 
-          {/* 市场 + 仓位 */}
-          <div className="grid gap-5 sm:grid-cols-2 mb-5">
+          {/* 市场状态 */}
+          <div className="mb-5">
             <div className="rounded-2xl ring-1 ring-white/10 p-5 backdrop-blur-xl" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
               <div className="text-sm text-white/40 mb-2">市场状态</div>
               <div className="flex items-center gap-3 mb-3">
@@ -116,7 +120,7 @@ export function ReportSection() {
                   {indices.map((idx) => (
                     <div key={idx.key} className="flex justify-between items-center text-sm">
                       <span className="text-white/50">{idx.label}</span>
-                      <span className={`font-mono font-medium ${(idx.changePct as number) >= 0 ? "text-red-400" : "text-green-400"}`}>
+                      <span className="font-mono font-medium text-white/80">
                         {idx.changeLabel}
                       </span>
                     </div>
@@ -125,29 +129,6 @@ export function ReportSection() {
               ) : (
                 <p className="text-xs text-white/40 pt-3 border-t border-white/10">暂无指数数据</p>
               )}
-            </div>
-            <div className="rounded-2xl ring-1 ring-white/10 p-5 backdrop-blur-xl" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
-              <div className="text-sm text-white/40 mb-2">仓位建议</div>
-              <div className="flex items-baseline gap-2 mb-3">
-                <span className={`text-3xl font-bold ${posAdviceColor}`}>{posAdvice?.percent}%</span>
-                <span className="text-base font-medium">{posAdvice?.label}</span>
-              </div>
-              <div className="pt-3 border-t border-white/10">
-                <div className="text-xs text-white/40 mb-2">个股配置（占可用仓位）</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { r: "AAA", l: "重仓30%", c: "bg-red-500/20 text-red-300" },
-                    { r: "AA", l: "标配20%", c: "bg-orange-500/20 text-orange-300" },
-                    { r: "A", l: "轻仓10%", c: "bg-yellow-500/20 text-yellow-300" },
-                    { r: "B", l: "观望", c: "bg-white/10 text-white/50" },
-                    { r: "C", l: "回避", c: "bg-white/10 text-white/40" },
-                  ].map((item) => (
-                    <span key={item.r} className={`rounded-full px-2 py-0.5 text-xs font-medium ${item.c}`}>
-                      {item.r} {item.l}
-                    </span>
-                  ))}
-                </div>
-              </div>
             </div>
           </div>
 
