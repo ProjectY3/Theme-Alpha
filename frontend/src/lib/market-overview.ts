@@ -164,11 +164,15 @@ export async function fetchMarketOverview(
   const fetcher = options.fetcher ?? fetch;
   const historyDays = options.historyDays ?? 30;
 
-  const status = await requestJson<RawMarketStatus>(fetcher, `${baseUrl}/market/status`);
-  const history = await requestJson<MarketHistoryResponse>(
-    fetcher,
-    `${baseUrl}/market/history?days=${encodeURIComponent(String(historyDays))}`,
-  ).catch(() => null);
+  const [statusResult, historyResult] = await Promise.allSettled([
+    requestJson<RawMarketStatus>(fetcher, `${baseUrl}/market/status`),
+    requestJson<MarketHistoryResponse>(
+      fetcher,
+      `${baseUrl}/market/history?days=${encodeURIComponent(String(historyDays))}`,
+    ),
+  ]);
+  const status = statusResult.status === "fulfilled" ? statusResult.value : null;
+  const history = historyResult.status === "fulfilled" ? historyResult.value : null;
 
   return buildMarketOverview(status, history?.data ?? [], history?.total ?? null);
 }

@@ -59,6 +59,8 @@ export function ReportSection() {
   const researchStateSummary = buildResearchStateSummary(advisor);
   const assistantRecordsMessage = getAssistantRecordsMessage(assistantMessages);
   const latestDate = advisor?.date ?? overview?.date ?? "Unavailable";
+  const marketStatus = overview?.status && overview.status !== "UNKNOWN" ? overview.status : "Unavailable";
+  const marketRecordDate = overview?.date ?? "Unavailable";
 
   return (
     <div className="w-full max-w-4xl mx-auto px-6 py-20 text-white">
@@ -88,11 +90,11 @@ export function ReportSection() {
               <div>
                 <div className="text-sm text-white/40 mb-2">Market Status</div>
                 <div className="text-2xl font-bold text-white">
-                  {overview?.status ?? "Unavailable"}
+                  {marketStatus}
                 </div>
-                {overview?.detail && (
-                  <p className="mt-2 text-sm leading-relaxed text-white/60">{overview.detail}</p>
-                )}
+                <p className="mt-2 text-sm leading-relaxed text-white/60">
+                  Persisted market record · {marketRecordDate}
+                </p>
               </div>
               <div>
                 <div className="text-sm text-white/40 mb-2">Advisor Summary</div>

@@ -184,6 +184,42 @@ test("fetchMarketOverview loads latest status and bounded history with an inject
   assert.equal(overview.history[0].status, "GREEN");
 });
 
+test("fetchMarketOverview preserves history when the latest status is unavailable", async () => {
+  const fetcher = async (url) => {
+    if (url.endsWith("/market/status")) {
+      return {
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "temporarily unavailable" }),
+      };
+    }
+    if (url.endsWith("/market/history?days=5")) {
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            { date: "2026-06-04", status: "GREEN", sh_change: 0.4 },
+            { date: "2026-06-05", status: "YELLOW", sh_change: -0.9 },
+          ],
+          total: 27,
+        }),
+      };
+    }
+    throw new Error(`unexpected url ${url}`);
+  };
+
+  const overview = await fetchMarketOverview({
+    baseUrl: "http://api.test",
+    fetcher,
+    historyDays: 5,
+  });
+
+  assert.equal(overview.status, "UNKNOWN");
+  assert.equal(overview.recordCount, 27);
+  assert.equal(overview.history.length, 2);
+  assert.equal(overview.history[0].status, "GREEN");
+});
+
 test("fetchMarketOverview keeps latest status when history is unavailable", async () => {
   const fetcher = async (url) => {
     if (url.endsWith("/market/status")) {
