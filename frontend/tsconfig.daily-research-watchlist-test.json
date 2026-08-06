@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "outDir": ".test-build-daily-research-watchlist",
+    "rootDir": "src/lib",
+    "target": "ES2020"
+  },
+  "include": ["src/lib/api.ts"]
+}
