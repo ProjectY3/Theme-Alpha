@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test:market-overview": "tsc -p tsconfig.market-overview-test.json && node --test tests/market-overview.test.mjs",
     "test:assistant-messages": "tsc -p tsconfig.assistant-messages-test.json && node --test tests/assistant-messages.test.mjs",
-    "test:daily-research-watchlist": "tsc -p tsconfig.daily-research-watchlist-test.json && node --test tests/daily-research-watchlist.test.mjs"
+    "test:daily-research-watchlist": "tsc -p tsconfig.daily-research-watchlist-test.json && node --test tests/daily-research-watchlist.test.mjs",
+    "test:evidence-chain": "tsc -p tsconfig.evidence-chain-test.json && node --test tests/evidence-chain.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

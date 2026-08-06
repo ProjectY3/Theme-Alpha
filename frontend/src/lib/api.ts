@@ -14,11 +14,20 @@ export interface AdvisorCandidate {
   risk?: string | null;
 }
 
+export interface AdvisorMainline {
+  label?: string | null;
+  strength?: number | null;
+  rank_change?: number | null;
+  confidence?: "high" | "normal" | "low" | null;
+  leader_names?: string[] | null;
+}
+
 export interface AdvisorReport {
   date?: string | null;
   theme?: string;
   confidence?: "low" | "normal" | "high";
   summary?: string;
+  mainlines?: AdvisorMainline[] | null;
   intraday?: Partial<Record<AdvisorResearchState, AdvisorCandidate[]>>;
 }
 
@@ -230,6 +239,7 @@ export interface Signal {
   name: string | null;
   date: string;
   content: string;
+  extra?: unknown;
   level: "info" | "warning" | "critical";
   created_at: string;
 }

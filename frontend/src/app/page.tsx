@@ -6,6 +6,7 @@ import { ThemeFadeOut } from "@/components/sections/theme-fade-out";
 import { ReportSection } from "@/components/sections/report-section";
 import { AssistantSection } from "@/components/sections/assistant-section";
 import { SignalsSection } from "@/components/sections/signals-section";
+import { EvidenceChainSection } from "@/components/sections/evidence-chain-section";
 
 export default async function HomePage() {
   let themes;
@@ -44,6 +45,10 @@ export default async function HomePage() {
         {/* 区块 3：信号中心（深色玻璃卡片，子模块依次弹入） */}
         <section id="section-signals" className="relative z-10 min-h-screen flex items-center">
           <SignalsSection />
+        </section>
+
+        <section id="section-evidence-chain" className="relative z-10 min-h-screen flex items-center">
+          <EvidenceChainSection />
         </section>
       </div>
     </div>
