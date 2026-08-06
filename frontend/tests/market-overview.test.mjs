@@ -1,8 +1,90 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import api from "../.test-build/api.js";
 import marketOverview from "../.test-build/market-overview.js";
 
 const { buildMarketOverview, fetchMarketOverview } = marketOverview;
+const { buildResearchStateCounts, buildResearchStateSummary, fetchAdvisorReport } = api;
+
+test("buildResearchStateCounts maps intraday advisor arrays to the four research states", () => {
+  const counts = buildResearchStateCounts({
+    intraday: {
+      ready: [{ id: 1 }, { id: 2 }],
+      confirm: [{ id: 3 }],
+      wait: [{ id: 4 }, { id: 5 }, { id: 6 }],
+      avoid: [{ id: 7 }],
+    },
+  });
+
+  assert.deepEqual(counts, [
+    { key: "ready", label: "Ready Evidence", count: 2 },
+    { key: "confirm", label: "Needs Confirmation", count: 1 },
+    { key: "wait", label: "Monitoring", count: 3 },
+    { key: "avoid", label: "Risk Flagged", count: 1 },
+  ]);
+});
+
+test("buildResearchStateCounts returns zero counts when advisor arrays are missing", () => {
+  assert.deepEqual(buildResearchStateCounts({}), [
+    { key: "ready", label: "Ready Evidence", count: 0 },
+    { key: "confirm", label: "Needs Confirmation", count: 0 },
+    { key: "wait", label: "Monitoring", count: 0 },
+    { key: "avoid", label: "Risk Flagged", count: 0 },
+  ]);
+});
+
+test("buildResearchStateSummary uses only bounded research state labels and counts", () => {
+  const summary = buildResearchStateSummary({
+    summary: "READY / CONFIRM / AVOID: raw terminal text must not be displayed",
+    intraday: {
+      ready: [{ id: 1 }, { id: 2 }],
+      confirm: [{ id: 3 }],
+      wait: [],
+      avoid: [{ id: 4 }, { id: 5 }, { id: 6 }],
+    },
+  });
+
+  assert.equal(
+    summary,
+    "Ready Evidence: 2 · Needs Confirmation: 1 · Monitoring: 0 · Risk Flagged: 3",
+  );
+  assert.equal(summary.includes("READY"), false);
+  assert.equal(summary.includes("CONFIRM"), false);
+  assert.equal(summary.includes("AVOID"), false);
+});
+
+test("buildResearchStateSummary reports unavailable advisor output exactly", () => {
+  assert.equal(buildResearchStateSummary(null), "Advisor output unavailable");
+});
+
+test("fetchAdvisorReport requests the themed advisor report with GET semantics", async () => {
+  const calls = [];
+  const report = { date: "2026-06-05", theme: "AI", summary: "report" };
+  const fetcher = async (...args) => {
+    calls.push(args);
+    return { ok: true, json: async () => report };
+  };
+
+  assert.deepEqual(
+    await fetchAdvisorReport({ baseUrl: "http://api.test/", theme: "AI", fetcher }),
+    report,
+  );
+  assert.deepEqual(calls, [["http://api.test/daily-report/advisor?theme=AI"]]);
+});
+
+test("fetchAdvisorReport rejects failed responses with the response status", async () => {
+  await assert.rejects(
+    fetchAdvisorReport({
+      baseUrl: "http://api.test",
+      fetcher: async () => ({
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "temporarily unavailable" }),
+      }),
+    }),
+    /503/,
+  );
+});
 
 test("buildMarketOverview normalizes status, position advice, and index rows", () => {
   const overview = buildMarketOverview({
@@ -79,7 +161,7 @@ test("fetchMarketOverview loads latest status and bounded history with an inject
             { date: "2026-06-04", status: "GREEN", sh_change: 0.4 },
             { date: "2026-06-05", status: "YELLOW", sh_change: -0.9 },
           ],
-          total: 2,
+          total: 27,
         }),
       };
     }
@@ -97,6 +179,43 @@ test("fetchMarketOverview loads latest status and bounded history with an inject
     "http://api.test/market/history?days=5",
   ]);
   assert.equal(overview.status, "YELLOW");
+  assert.equal(overview.history.length, 2);
+  assert.equal(overview.recordCount, 27);
+  assert.equal(overview.history[0].status, "GREEN");
+});
+
+test("fetchMarketOverview preserves history when the latest status is unavailable", async () => {
+  const fetcher = async (url) => {
+    if (url.endsWith("/market/status")) {
+      return {
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "temporarily unavailable" }),
+      };
+    }
+    if (url.endsWith("/market/history?days=5")) {
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            { date: "2026-06-04", status: "GREEN", sh_change: 0.4 },
+            { date: "2026-06-05", status: "YELLOW", sh_change: -0.9 },
+          ],
+          total: 27,
+        }),
+      };
+    }
+    throw new Error(`unexpected url ${url}`);
+  };
+
+  const overview = await fetchMarketOverview({
+    baseUrl: "http://api.test",
+    fetcher,
+    historyDays: 5,
+  });
+
+  assert.equal(overview.status, "UNKNOWN");
+  assert.equal(overview.recordCount, 27);
   assert.equal(overview.history.length, 2);
   assert.equal(overview.history[0].status, "GREEN");
 });
@@ -124,5 +243,6 @@ test("fetchMarketOverview keeps latest status when history is unavailable", asyn
 
   assert.equal(overview.status, "ORANGE");
   assert.equal(overview.history.length, 0);
+  assert.equal(overview.recordCount, null);
   assert.equal(overview.indices.find((index) => index.key === "cyb").changePct, -2.1);
 });

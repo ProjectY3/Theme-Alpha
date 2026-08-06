@@ -4,8 +4,7 @@ import { StarfieldBackground } from "@/components/scene-3d/starfield-background"
 import { SnapScroll } from "@/components/sections/snap-scroll";
 import { ThemeFadeOut } from "@/components/sections/theme-fade-out";
 import { ReportSection } from "@/components/sections/report-section";
-import { AssistantSection } from "@/components/sections/assistant-section";
-import { SignalsSection } from "@/components/sections/signals-section";
+import { ResearchWorkspaceSection } from "@/components/sections/research-workspace-section";
 
 export default async function HomePage() {
   let themes;
@@ -32,19 +31,16 @@ export default async function HomePage() {
           </ThemeFadeOut>
         </section>
 
-        {/* 区块 2：每日复盘（深色玻璃卡片，子模块依次弹入） */}
-        <section id="section-report" className="relative z-10 min-h-screen flex items-center">
-          <ReportSection />
-        </section>
+        <main id="research-dashboard" className="relative z-10">
+          {/* 区块 2：每日复盘（深色玻璃卡片，子模块依次弹入） */}
+          <section id="section-report" className="min-h-[100dvh] flex items-center">
+            <ReportSection />
+          </section>
 
-        <section id="section-assistant" className="relative z-10 min-h-screen flex items-center">
-          <AssistantSection />
-        </section>
-
-        {/* 区块 3：信号中心（深色玻璃卡片，子模块依次弹入） */}
-        <section id="section-signals" className="relative z-10 min-h-screen flex items-center">
-          <SignalsSection />
-        </section>
+          <section id="section-workspace" className="min-h-[100dvh]">
+            <ResearchWorkspaceSection />
+          </section>
+        </main>
       </div>
     </div>
   );

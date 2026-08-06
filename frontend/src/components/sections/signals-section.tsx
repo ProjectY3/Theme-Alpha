@@ -1,98 +1,99 @@
-"use client";
+import type { ResearchWatchlistCandidate } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { fetchSignals, Signal } from "@/lib/api";
-import { RevealSection } from "./reveal-section";
+interface DailyResearchWatchlistPanelProps {
+  candidates: ResearchWatchlistCandidate[];
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+}
 
-const TYPE_LABEL: Record<string, string> = {
-  market: "市场", buy: "买入", sell: "卖出", risk: "风险", theme: "主题",
-};
-const TYPE_COLOR: Record<string, string> = {
-  market: "bg-gradient-to-r from-purple-500 to-indigo-500 text-white",
-  buy: "bg-gradient-to-r from-red-500 to-rose-500 text-white",
-  sell: "bg-gradient-to-r from-green-500 to-emerald-500 text-white",
-  risk: "bg-gradient-to-r from-orange-500 to-amber-500 text-white",
-  theme: "bg-gradient-to-r from-blue-500 to-cyan-500 text-white",
-};
-const LEVEL_COLOR: Record<string, string> = {
-  info: "bg-gray-100 text-gray-700",
-  warning: "bg-orange-100 text-orange-800",
-  critical: "bg-red-100 text-red-800",
-};
-const TYPE_FILTERS = [
-  { value: "", label: "全部" },
-  { value: "buy", label: "买入" },
-  { value: "sell", label: "卖出" },
-  { value: "risk", label: "风险" },
-  { value: "theme", label: "主题" },
-];
-
-export function SignalsSection() {
-  const [signals, setSignals] = useState<Signal[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filterType, setFilterType] = useState("");
-
-  useEffect(() => {
-    fetchSignals({ type: filterType || undefined, days: 30 })
-      .then((res) => setSignals(res.signals))
-      .catch(() => setSignals([]))
-      .finally(() => setLoading(false));
-  }, [filterType]);
-
+export function DailyResearchWatchlistPanel({
+  candidates,
+  selectedIndex,
+  onSelect,
+}: DailyResearchWatchlistPanelProps) {
   return (
-    <div className="w-full max-w-4xl mx-auto px-6 py-20 text-white">
-      <div className="flex items-center gap-3 mb-8">
-        <h2 className="text-3xl font-bold tracking-tight">信号中心</h2>
-        <Link href="/signals" className="text-sm text-blue-400 hover:text-blue-300 ml-auto transition-colors">
-          完整列表 →
-        </Link>
+    <section aria-labelledby="daily-research-watchlist-title" className="min-w-0">
+      <div className="mb-4">
+        <h2 id="daily-research-watchlist-title" className="text-lg font-semibold tracking-tight">
+          Daily Research Watchlist
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-white/40">
+          AI-selected candidates for continued research.
+        </p>
       </div>
 
-      {/* 类型筛选 */}
-      <div className="flex flex-wrap gap-2 mb-5">
-        {TYPE_FILTERS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => {
-              setLoading(true);
-              setFilterType(f.value);
-            }}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
-              filterType === f.value
-                ? "gradient-blue text-white shadow-md"
-                : "bg-white/[0.06] ring-1 ring-white/15 text-white/60 hover:ring-white/30 hover:text-white"
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <div role="group" aria-label="Daily research candidates">
+        <div className="flex gap-3 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
+          {candidates.map((candidate, index) => {
+            const selected = index === selectedIndex;
+            return (
+              <button
+                key={`${candidate.researchState}-${candidate.code ?? candidate.company}-${candidate.rank}`}
+                type="button"
+                aria-pressed={selected}
+                aria-controls="research-evidence-panel"
+                onClick={() => onSelect(index)}
+                className={`min-w-72 rounded-2xl p-4 text-left ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 lg:min-w-0 ${
+                  selected
+                    ? "bg-cyan-300/[0.08] text-white ring-cyan-300/25"
+                    : "bg-[rgba(7,11,22,0.94)] text-white/70 ring-white/10 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                      <span className="font-mono text-[11px] text-white/30">
+                        {String(candidate.rank).padStart(2, "0")}
+                      </span>
+                      <span className="truncate text-sm font-semibold">
+                        {candidate.company ?? "Unavailable"}
+                      </span>
+                    </div>
+                    <span className="mt-1 block font-mono text-[11px] text-white/35">
+                      {candidate.code ?? "Unavailable"}
+                    </span>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="shrink-0 border-white/10 bg-white/[0.04] text-[10px] uppercase tracking-[0.1em] text-white/55"
+                  >
+                    {candidate.researchState === "ready" ? "Ready" : "Confirm"}
+                  </Badge>
+                </div>
 
-      {loading ? (
-        <div className="rounded-2xl bg-white/5 animate-pulse h-72" />
-      ) : signals.length === 0 ? (
-        <div className="rounded-2xl ring-1 ring-white/10 p-12 text-center text-white/40 backdrop-blur-xl" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
-          暂无信号
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {candidate.themes.length > 0 ? (
+                    candidate.themes.map((theme) => (
+                      <Badge
+                        key={theme}
+                        variant="outline"
+                        className="border-cyan-300/15 bg-cyan-300/[0.05] text-cyan-100/70"
+                      >
+                        {theme}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-xs text-white/35">Theme unavailable</span>
+                  )}
+                </div>
+
+                <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-white/55">
+                  {candidate.whySelected}
+                </p>
+                <div className="mt-3 border-t border-white/8 pt-3">
+                  <span className="text-[10px] uppercase tracking-[0.12em] text-white/30">
+                    Candidate ranking score
+                  </span>
+                  <span className="ml-2 font-mono text-xs text-white/65">
+                    {candidate.researchConfidenceScore ?? "Unavailable"}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <RevealSection stagger={100}>
-          <div className="rounded-2xl ring-1 ring-white/10 backdrop-blur-xl divide-y divide-white/10 overflow-hidden" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
-            {signals.slice(0, 12).map((s) => (
-              <div key={s.id} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-white/[0.04] transition-colors">
-                <span className="font-mono text-xs text-white/40 w-20 shrink-0">{s.date}</span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_COLOR[s.signal_type] || ""}`}>
-                  {TYPE_LABEL[s.signal_type] || s.signal_type}
-                </span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${LEVEL_COLOR[s.level] || ""}`}>
-                  {s.level}
-                </span>
-                <span className="truncate flex-1 text-white/80">{s.content}</span>
-              </div>
-            ))}
-          </div>
-        </RevealSection>
-      )}
-    </div>
+      </div>
+    </section>
   );
 }

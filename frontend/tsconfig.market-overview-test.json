@@ -12,5 +12,5 @@
     "rootDir": "src/lib",
     "target": "ES2020"
   },
-  "include": ["src/lib/market-overview.ts"]
+  "include": ["src/lib/market-overview.ts", "src/lib/api.ts"]
 }

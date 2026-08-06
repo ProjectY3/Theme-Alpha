@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import { createSnapScrollController } from "./snap-scroll-controller.mjs";
 
-const SECTION_IDS = ["section-themes", "section-report", "section-assistant", "section-signals"];
+const HERO_ID = "section-themes";
+const DASHBOARD_ENTRY_ID = "section-report";
 
 /**
  * 区块吸附滚动控制器。
@@ -14,68 +16,31 @@ const SECTION_IDS = ["section-themes", "section-report", "section-assistant", "s
  */
 export function SnapScroll() {
   useEffect(() => {
-    let snapTimer: ReturnType<typeof setTimeout> | null = null;
-    let isSnapping = false;
-    let lastWheelTime = 0;
+    const controller = createSnapScrollController({
+      now: () => Date.now(),
+      getScrollY: () => window.scrollY,
+      getOffsets: () => {
+        const hero = document.getElementById(HERO_ID);
+        const entry = document.getElementById(DASHBOARD_ENTRY_ID);
+        return {
+          start: hero?.offsetTop ?? 0,
+          end: entry?.offsetTop ?? 0,
+        };
+      },
+      scrollTo: (options: ScrollToOptions) => window.scrollTo(options),
+      setTimer: (callback: () => void, delay: number) => window.setTimeout(callback, delay),
+      clearTimer: (timer: number) => window.clearTimeout(timer),
+    });
 
-    const getSectionTops = () =>
-      SECTION_IDS.map((id) => {
-        const el = document.getElementById(id);
-        return el ? el.offsetTop : 0;
-      });
-
-    const snapToNearest = () => {
-      if (isSnapping) return;
-
-      // 如果距离上次滚轮时间太近，说明用户还在滚，不要触发吸附
-      if (Date.now() - lastWheelTime < 100) return;
-
-      const tops = getSectionTops();
-      const y = window.scrollY;
-      const vh = window.innerHeight;
-
-      // 找到当前所在的区块区间 [tops[i], tops[i+1])
-      let i = 0;
-      for (let k = 0; k < tops.length; k++) {
-        if (y >= tops[k] - vh * 0.5) i = k;
-      }
-      const curTop = tops[i];
-      const nextTop = tops[i + 1] ?? curTop;
-
-      // 当前位置在 [curTop, nextTop] 之间的进度
-      const range = nextTop - curTop;
-      if (range <= 0) return;
-      const progress = (y - curTop) / range;
-
-      // 只在过了临界点(40%)时吸附到下一屏，否则什么都不做
-      if (progress > 0.4 && i < SECTION_IDS.length - 1) {
-        if (Math.abs(y - nextTop) < 4) return; // 已经在目标位置了
-
-        isSnapping = true;
-        window.scrollTo({ top: nextTop, behavior: "smooth" });
-        setTimeout(() => {
-          isSnapping = false;
-        }, 650);
-      }
-      // 没过临界点：不做任何事，让页面停在当前位置
-    };
-
-    const onScroll = () => {
-      if (snapTimer) clearTimeout(snapTimer);
-      // 滚动停止 350ms 后触发吸附判断（确保真的停了）
-      snapTimer = setTimeout(snapToNearest, 350);
-    };
-
-    const onWheel = () => {
-      lastWheelTime = Date.now();
-    };
+    const onScroll = () => controller.onScroll();
+    const onWheel = (event: WheelEvent) => controller.onWheel(event.deltaY);
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", onWheel, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onWheel);
-      if (snapTimer) clearTimeout(snapTimer);
+      controller.dispose();
     };
   }, []);
 

@@ -110,6 +110,12 @@ export const ASSISTANT_PRIORITY_LABEL: Record<AssistantPriority, string> = {
   info: "观察",
 };
 
+export function getAssistantRecordsMessage(messages: AssistantMessage[] | null): string | null {
+  if (messages === null) return "Assistant records unavailable";
+  if (messages.length === 0) return "No assistant records available";
+  return null;
+}
+
 export async function fetchAssistantMessages(
   options: FetchAssistantMessagesOptions = {},
 ): Promise<AssistantMessagesResponse> {

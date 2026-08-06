@@ -1,175 +1,170 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchSignals, Signal } from "@/lib/api";
-import { buildMarketOverview, fetchMarketOverview, MarketOverview } from "@/lib/market-overview";
+import {
+  AdvisorReport,
+  buildResearchStateCounts,
+  buildResearchStateSummary,
+  fetchAdvisorReport,
+  fetchSignals,
+} from "@/lib/api";
+import {
+  AssistantMessagesResponse,
+  AssistantSummaryResponse,
+  fetchAssistantMessages,
+  fetchAssistantSummary,
+  getAssistantRecordsMessage,
+} from "@/lib/assistant-messages";
+import { fetchMarketOverview, MarketOverview } from "@/lib/market-overview";
+import { resolveAssistantActivity } from "./live-intelligence-view-model.mjs";
 import { RevealSection } from "./reveal-section";
-
-const POSITION_TONE_CLASS: Record<MarketOverview["position"]["tone"], string> = {
-  positive: "text-emerald-600",
-  caution: "text-amber-600",
-  risk: "text-orange-600",
-  danger: "text-red-600",
-  neutral: "text-gray-500",
-};
-
-const THEME_DISPLAY: Record<string, string> = {
-  AI: "人工智能", semiconductor: "半导体", medical: "创新药", robotics: "机器人",
-};
-
-interface DailyReport {
-  date: string;
-  theme_strength_top: Array<{ theme: string; strength_score: number }>;
-  advisor?: {
-    summary?: string;
-    confidence?: string;
-    ready?: Array<{ code: string; name: string }>;
-    confirm?: Array<{ code: string; name: string }>;
-    avoid?: Array<{ code: string; name: string }>;
-  } | null;
-}
-
-function generateAnalysis(overview: MarketOverview | null, report: DailyReport | null, signals: Signal[]): string {
-  if (report?.advisor?.summary) {
-    return report.advisor.summary;
-  }
-  const parts: string[] = [];
-  if (overview && overview.status !== "UNKNOWN") {
-    parts.push(`今日市场整体${overview.statusLabel}。`);
-  } else {
-    parts.push("今日市场状态未评估（非交易日或数据未更新）。");
-  }
-  if (report?.theme_strength_top?.length) {
-    const top = report.theme_strength_top[0];
-    parts.push(`主题强度方面，${THEME_DISPLAY[top.theme] || top.theme}板块领先（强度 ${top.strength_score.toFixed(1)}），建议重点关注。`);
-  }
-  const buyCount = signals.filter((s) => s.signal_type === "buy").length;
-  const riskCount = signals.filter((s) => s.signal_type === "risk").length;
-  if (buyCount > 0) parts.push(`系统触发 ${buyCount} 个买入信号。`);
-  if (riskCount > 0) parts.push(`${riskCount} 个风险提示需注意。`);
-  if (buyCount === 0 && riskCount === 0) parts.push("今日无新增交易信号。");
-  parts.push("以上为 AI 系统自动分析，仅供参考，不构成投资建议。");
-  return parts.join("");
-}
 
 export function ReportSection() {
   const [overview, setOverview] = useState<MarketOverview | null>(null);
-  const [signals, setSignals] = useState<Signal[]>([]);
-  const [report, setReport] = useState<DailyReport | null>(null);
+  const [advisor, setAdvisor] = useState<AdvisorReport | null>(null);
+  const [signalTotal, setSignalTotal] = useState<number | null>(null);
+  const [assistantSummary, setAssistantSummary] = useState<AssistantSummaryResponse | null>(null);
+  const [assistantMessagesResponse, setAssistantMessagesResponse] = useState<AssistantMessagesResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([
-      fetchMarketOverview().catch(() => buildMarketOverview(null)),
-      fetchSignals({ days: 1 }).catch(() => ({ signals: [], total: 0 })),
-      fetch("http://127.0.0.1:8000/daily-report?format=json").then((r) => r.json()).catch(() => null),
-    ]).then(([marketOverview, sig, rpt]) => {
-      setOverview(marketOverview);
-      setSignals(sig.signals);
-      setReport(rpt);
+    let cancelled = false;
+
+    void Promise.allSettled([
+      fetchMarketOverview({ historyDays: 3650 }),
+      fetchSignals({ days: 3650 }),
+      fetchAdvisorReport({ theme: "AI" }),
+      fetchAssistantSummary({ theme: "AI" }),
+      fetchAssistantMessages({ theme: "AI", limit: 3 }),
+    ]).then(([marketResult, signalsResult, advisorResult, summaryResult, messagesResult]) => {
+      if (cancelled) return;
+
+      setOverview(marketResult.status === "fulfilled" ? marketResult.value : null);
+      setSignalTotal(
+        signalsResult.status === "fulfilled" && Number.isFinite(signalsResult.value.total)
+          ? signalsResult.value.total
+          : null,
+      );
+      setAdvisor(advisorResult.status === "fulfilled" ? advisorResult.value : null);
+      setAssistantSummary(summaryResult.status === "fulfilled" ? summaryResult.value : null);
+      setAssistantMessagesResponse(messagesResult.status === "fulfilled" ? messagesResult.value : null);
       setLoading(false);
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const status = overview?.status || "UNKNOWN";
-  const posAdvice = overview?.position;
-  const posAdviceColor = POSITION_TONE_CLASS[posAdvice?.tone ?? "neutral"];
-  const indices = overview?.indices.filter((index) => index.changePct !== null) ?? [];
-  const analysis = generateAnalysis(overview, report, signals);
+  const researchStates = buildResearchStateCounts(advisor);
+  const researchStateSummary = buildResearchStateSummary(advisor);
+  const assistantActivity = resolveAssistantActivity(assistantMessagesResponse, assistantSummary);
+  const assistantRecordsMessage = getAssistantRecordsMessage(assistantActivity.messages);
+  const latestDate = advisor?.date ?? "Unavailable";
+  const marketStatus = overview?.status && overview.status !== "UNKNOWN" ? overview.status : "Unavailable";
+  const marketRecordDate = overview?.date ?? "Unavailable";
 
   return (
     <div className="w-full max-w-4xl mx-auto px-6 py-20 text-white">
       <div className="flex items-center gap-3 mb-8">
-        <h2 className="text-3xl font-bold tracking-tight">每日复盘</h2>
-        <span className="text-sm text-white/40 ml-auto font-mono">
-          {report?.date || overview?.date || "—"}
-        </span>
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Live Intelligence</h2>
+          <p className="mt-1.5 text-sm text-white/40">
+            Read-only system activity from persisted research data
+          </p>
+        </div>
+        <span className="text-sm text-white/40 ml-auto font-mono">{latestDate}</span>
       </div>
 
+      <p className="sr-only" role="status" aria-live="polite">
+        {loading ? "Loading live intelligence" : "Live intelligence loaded"}
+      </p>
+
       {loading ? (
-        <div className="space-y-5 animate-pulse">
-          <div className="rounded-2xl bg-white/5 h-28" />
-          <div className="rounded-2xl bg-white/5 h-40" />
-          <div className="rounded-2xl bg-white/5 h-48" />
+        <div className="grid animate-pulse gap-6 motion-reduce:animate-none lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="h-72 rounded-2xl bg-white/5" />
+          <div className="h-72 rounded-2xl bg-white/5" />
         </div>
       ) : (
         <RevealSection stagger={140}>
-          {/* AI 分析 */}
-          <div className="rounded-2xl ring-1 ring-white/10 p-6 backdrop-blur-xl mb-5" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
-            <h3 className="text-base font-semibold mb-3 flex items-center gap-2">
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-400" />
-              AI 分析摘要
-            </h3>
-            <p className="text-sm text-white/70 leading-relaxed">{analysis}</p>
-          </div>
-
-          {/* 市场 + 仓位 */}
-          <div className="grid gap-5 sm:grid-cols-2 mb-5">
-            <div className="rounded-2xl ring-1 ring-white/10 p-5 backdrop-blur-xl" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
-              <div className="text-sm text-white/40 mb-2">市场状态</div>
-              <div className="flex items-center gap-3 mb-3">
-                <span className={`text-2xl font-bold ${posAdviceColor}`}>{status}</span>
-                <span className={`text-sm ${posAdviceColor}`}>{posAdvice?.description}</span>
-              </div>
-              {indices.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/10">
-                  {indices.map((idx) => (
-                    <div key={idx.key} className="flex justify-between items-center text-sm">
-                      <span className="text-white/50">{idx.label}</span>
-                      <span className={`font-mono font-medium ${(idx.changePct as number) >= 0 ? "text-red-400" : "text-green-400"}`}>
-                        {idx.changeLabel}
-                      </span>
-                    </div>
-                  ))}
+          <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+            <section
+              className="flex min-h-72 flex-col rounded-2xl p-6 ring-1 ring-white/10 backdrop-blur-xl"
+              style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-white/55">Primary Research Status</h3>
+                  <div className="mt-4 text-xs uppercase tracking-[0.16em] text-white/40">
+                    Market Status
+                  </div>
+                  <div className="mt-2 text-3xl font-semibold text-cyan-300">{marketStatus}</div>
                 </div>
-              ) : (
-                <p className="text-xs text-white/40 pt-3 border-t border-white/10">暂无指数数据</p>
-              )}
-            </div>
-            <div className="rounded-2xl ring-1 ring-white/10 p-5 backdrop-blur-xl" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
-              <div className="text-sm text-white/40 mb-2">仓位建议</div>
-              <div className="flex items-baseline gap-2 mb-3">
-                <span className={`text-3xl font-bold ${posAdviceColor}`}>{posAdvice?.percent}%</span>
-                <span className="text-base font-medium">{posAdvice?.label}</span>
+                <dl className="space-y-3 text-right text-xs text-white/45">
+                  <div>
+                    <dt>Research date</dt>
+                    <dd className="mt-1 font-mono text-white/70">{latestDate}</dd>
+                  </div>
+                  <div>
+                    <dt>Market record date</dt>
+                    <dd className="mt-1 font-mono text-white/70">{marketRecordDate}</dd>
+                  </div>
+                </dl>
               </div>
-              <div className="pt-3 border-t border-white/10">
-                <div className="text-xs text-white/40 mb-2">个股配置（占可用仓位）</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { r: "AAA", l: "重仓30%", c: "bg-red-500/20 text-red-300" },
-                    { r: "AA", l: "标配20%", c: "bg-orange-500/20 text-orange-300" },
-                    { r: "A", l: "轻仓10%", c: "bg-yellow-500/20 text-yellow-300" },
-                    { r: "B", l: "观望", c: "bg-white/10 text-white/50" },
-                    { r: "C", l: "回避", c: "bg-white/10 text-white/40" },
-                  ].map((item) => (
-                    <span key={item.r} className={`rounded-full px-2 py-0.5 text-xs font-medium ${item.c}`}>
-                      {item.r} {item.l}
+
+              <div className="mt-7">
+                <div className="text-xs uppercase tracking-[0.16em] text-white/40">Advisor Summary</div>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">{researchStateSummary}</p>
+              </div>
+
+              <div className="mt-auto grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/10 pt-5 sm:grid-cols-4">
+                {researchStates.map((state) => (
+                  <div key={state.key} className="flex items-baseline gap-2">
+                    <span className="font-mono text-lg font-semibold text-white">
+                      {advisor ? state.count : "Unavailable"}
                     </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 主题强度 */}
-          <div className="rounded-2xl ring-1 ring-white/10 p-5 backdrop-blur-xl bg-white/[0.04]">
-            <h3 className="text-base font-semibold mb-4">主题强度排名</h3>
-            {report?.theme_strength_top?.length ? (
-              <div className="space-y-3">
-                {report.theme_strength_top.map((t, i) => (
-                  <div key={t.theme} className="flex items-center gap-3">
-                    <span className="text-sm font-mono text-white/40 w-6">#{i + 1}</span>
-                    <span className="text-sm font-medium w-20">{THEME_DISPLAY[t.theme] || t.theme}</span>
-                    <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
-                      <div className="h-full rounded-full bg-gradient-to-r from-blue-400 to-purple-400" style={{ width: `${Math.min(100, t.strength_score)}%` }} />
-                    </div>
-                    <span className="text-sm font-mono w-10 text-right">{t.strength_score.toFixed(1)}</span>
+                    <span className="text-xs text-white/40">{state.label}</span>
                   </div>
                 ))}
               </div>
-            ) : (
-              <p className="text-sm text-white/40">暂无主题强度数据</p>
-            )}
+            </section>
+
+            <aside className="rounded-2xl bg-white/[0.045] p-5 ring-1 ring-white/10 backdrop-blur-xl">
+              <h3 className="text-sm font-semibold text-white/75">System Activity</h3>
+              <dl className="mt-5 divide-y divide-white/10">
+                <div className="flex items-center justify-between gap-4 py-4 first:pt-0">
+                  <dt className="text-sm text-white/50">Market Records</dt>
+                  <dd className="font-mono text-sm text-white/80">
+                    {overview?.recordCount ?? "Unavailable"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <dt className="text-sm text-white/50">Signal Records</dt>
+                  <dd className="font-mono text-sm text-white/80">{signalTotal ?? "Unavailable"}</dd>
+                </div>
+                <div className="grid grid-cols-[1fr_auto] gap-4 py-4 last:pb-0">
+                  <dt className="text-sm text-white/50">Assistant Records</dt>
+                  <dd className="min-w-0 text-right">
+                    <span className="font-mono text-sm text-white/80">{assistantActivity.total}</span>
+                    {assistantRecordsMessage ? (
+                      <p className="mt-3 text-xs leading-5 text-white/40">{assistantRecordsMessage}</p>
+                    ) : (
+                      <div className="mt-3 space-y-2 text-left">
+                        {assistantActivity.messages?.slice(0, 2).map((message, index) => (
+                          <div
+                            key={message.id ?? `${message.session}-${message.created_at ?? message.date}-${index}`}
+                            className="rounded-xl bg-white/[0.035] px-3 py-2 text-xs text-white/45 ring-1 ring-white/10"
+                          >
+                            <div>Session: {message.session}</div>
+                            <div className="mt-1">Recorded: {message.created_at ?? message.date}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </aside>
           </div>
         </RevealSection>
       )}
