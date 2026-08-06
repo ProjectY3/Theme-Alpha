@@ -13,6 +13,14 @@ const workspace = await readFile(
   new URL("../src/components/sections/research-workspace-section.tsx", import.meta.url),
   "utf8",
 );
+const watchlist = await readFile(
+  new URL("../src/components/sections/signals-section.tsx", import.meta.url),
+  "utf8",
+);
+const evidence = await readFile(
+  new URL("../src/components/sections/evidence-chain-section.tsx", import.meta.url),
+  "utf8",
+);
 const report = await readFile(
   new URL("../src/components/sections/report-section.tsx", import.meta.url),
   "utf8",
@@ -42,14 +50,78 @@ test("snap scroll only owns the transition into the dashboard", () => {
   assert.doesNotMatch(snap, /section-assistant|section-signals|section-evidence-chain|section-workspace/);
 });
 
-test("workspace is a fetch-free shell around the existing research sections", () => {
-  assert.match(workspace, /import \{ SignalsSection \}/);
-  assert.match(workspace, /import \{ EvidenceChainSection \}/);
-  assert.deepEqual(
-    [...workspace.matchAll(/<(\w+Section)\s*\/>/g)].map((match) => match[1]),
-    ["SignalsSection", "EvidenceChainSection"],
+test("workspace owns the existing research data orchestration", () => {
+  for (const name of [
+    "fetchAdvisorReport",
+    "fetchSignals",
+    "fetchMarketOverview",
+    "buildDailyResearchWatchlist",
+    "buildEvidenceChains",
+  ]) {
+    assert.match(workspace, new RegExp(name));
+  }
+
+  assert.match(workspace, /fetchAdvisorReport\(\{ theme: "AI" \}\)/);
+  assert.match(workspace, /fetchSignals\(\{ theme: "AI", days: 3650 \}\)/);
+  assert.match(workspace, /fetchMarketOverview\(\{ historyDays: 3650 \}\)/);
+  assert.match(workspace, /Promise\.allSettled/);
+  assert.match(workspace, /const \[selectedIndex, setSelectedIndex\] = useState\(0\)/);
+  assert.match(workspace, /safeIndex/);
+  assert.doesNotMatch(workspace, /\.sort\s*\(/);
+});
+
+test("workspace memoizes existing adapters independently from selection", () => {
+  assert.match(workspace, /import \{ useEffect, useMemo, useState \} from "react"/);
+  assert.match(
+    workspace,
+    /useMemo\(\(\) => buildDailyResearchWatchlist\(advisor\), \[advisor\]\)/,
   );
-  assert.doesNotMatch(workspace, /\bfetch\w*\s*\(/);
+  assert.match(
+    workspace,
+    /useMemo\([\s\S]*?buildEvidenceChains\(advisor, signals, market\)[\s\S]*?\[advisor, signals, market\]/,
+  );
+});
+
+test("watchlist and evidence panels remain presentation-only", () => {
+  for (const panel of [watchlist, evidence]) {
+    assert.doesNotMatch(panel, /\bfetchAdvisorReport\b|\bfetchSignals\b|\bfetchMarketOverview\b/);
+    assert.doesNotMatch(panel, /\buseEffect\b/);
+    assert.doesNotMatch(panel, /\bbuildDailyResearchWatchlist\b|\bbuildEvidenceChains\b/);
+  }
+  assert.match(watchlist, /export function DailyResearchWatchlistPanel/);
+  assert.match(evidence, /export function EvidenceChainPanel/);
+});
+
+test("workspace exposes one linked watchlist and evidence narrative", () => {
+  assert.match(workspace, /Daily Research Workspace/);
+  assert.match(watchlist, /Daily Research Watchlist/);
+  assert.match(evidence, /Evidence Chain/);
+  assert.match(workspace, /lg:grid-cols-\[19rem_minmax\(0,1fr\)\]/);
+  assert.match(watchlist, /aria-pressed=\{selected\}/);
+  assert.match(watchlist, /onSelect\(index\)/);
+
+  assert.match(workspace, /EVIDENCE_CHAIN_FOOTER/);
+  assert.equal(workspace.split("{EVIDENCE_CHAIN_FOOTER}").length - 1, 1);
+  assert.equal(watchlist.includes("EVIDENCE_CHAIN_FOOTER"), false);
+  assert.equal(evidence.includes("EVIDENCE_CHAIN_FOOTER"), false);
+});
+
+test("candidate controls reference the stable evidence panel without a nested nav landmark", () => {
+  assert.doesNotMatch(watchlist, /<nav\b/);
+  assert.match(watchlist, /role="group"/);
+  assert.match(watchlist, /aria-label="Daily research candidates"/);
+  assert.match(watchlist, /aria-controls="research-evidence-panel"/);
+  assert.match(evidence, /id="research-evidence-panel"/);
+});
+
+test("workspace handles degraded and empty data without child fallbacks", () => {
+  assert.match(workspace, /advisorUnavailable/);
+  assert.match(workspace, /Array\.isArray\(fetchedSignals\)/);
+  assert.match(workspace, /marketResult\.status === "fulfilled" \? marketResult\.value : null/);
+  assert.match(workspace, /finally/);
+  assert.match(workspace, /cancelled/);
+  assert.match(workspace, /No research candidates available/);
+  assert.match(workspace, /Workspace unavailable/);
 });
 
 test("live intelligence presents one primary status beside real system activity", () => {
