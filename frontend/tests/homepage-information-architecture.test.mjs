@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { resolveAssistantActivity } from "../src/components/sections/live-intelligence-view-model.mjs";
 import { createSnapScrollController } from "../src/components/sections/snap-scroll-controller.mjs";
 
 const page = await readFile(new URL("../src/app/page.tsx", import.meta.url), "utf8");
@@ -10,6 +11,10 @@ const snap = await readFile(
 );
 const workspace = await readFile(
   new URL("../src/components/sections/research-workspace-section.tsx", import.meta.url),
+  "utf8",
+);
+const report = await readFile(
+  new URL("../src/components/sections/report-section.tsx", import.meta.url),
   "utf8",
 );
 const packageJson = JSON.parse(
@@ -45,6 +50,79 @@ test("workspace is a fetch-free shell around the existing research sections", ()
     ["SignalsSection", "EvidenceChainSection"],
   );
   assert.doesNotMatch(workspace, /\bfetch\w*\s*\(/);
+});
+
+test("live intelligence presents one primary status beside real system activity", () => {
+  assert.match(report, /lg:grid-cols-\[1\.35fr_0\.65fr\]/);
+  assert.match(report, /Primary Research Status/);
+  assert.match(report, /System Activity/);
+  assert.match(report, /Market Records/);
+  assert.match(report, /Signal Records/);
+  assert.match(report, /Assistant Records/);
+  assert.doesNotMatch(report, /Research Outputs|Not exposed/);
+  assert.match(report, /const latestDate = advisor\?\.date \?\? "Unavailable"/);
+  assert.doesNotMatch(report, /advisor\?\.date \?\? overview\?\.date/);
+  assert.match(report, /advisor \? state\.count : "Unavailable"/);
+  assert.match(report, /AssistantMessagesResponse/);
+  assert.match(report, /resolveAssistantActivity/);
+  assert.match(report, /assistantActivity\.messages\?\.slice\(0, 2\)/);
+  assert.match(report, /role="status"/);
+  assert.match(report, /aria-live="polite"/);
+  assert.match(report, /Loading live intelligence/);
+  assert.match(report, /Live intelligence loaded/);
+  assert.match(report, /Assistant Records<\/dt>[\s\S]*?<dd[\s\S]*?assistantRecordsMessage[\s\S]*?<\/dd>/);
+  assert.doesNotMatch(report, /generateAssistantMessages|runAssistantMessages/);
+});
+
+test("assistant activity prefers the message response total and rows", () => {
+  const rows = [{ id: 1 }];
+  assert.deepEqual(resolveAssistantActivity({ messages: rows, total: 1 }, { total: 0 }), {
+    messages: rows,
+    total: 1,
+  });
+  assert.deepEqual(resolveAssistantActivity({ messages: [], total: 0 }, { total: 7 }), {
+    messages: [],
+    total: 0,
+  });
+});
+
+test("assistant activity remains coherent when either request fails", () => {
+  const rows = [{ id: 2 }];
+  assert.deepEqual(resolveAssistantActivity({ messages: rows, total: 3 }, null), {
+    messages: rows,
+    total: 3,
+  });
+  assert.deepEqual(resolveAssistantActivity(null, { total: 4 }), {
+    messages: null,
+    total: 4,
+  });
+  assert.deepEqual(resolveAssistantActivity(null, { total: 0 }), {
+    messages: [],
+    total: 0,
+  });
+  assert.deepEqual(resolveAssistantActivity(null, null), {
+    messages: null,
+    total: "Unavailable",
+  });
+});
+
+test("assistant activity falls back only when the message total is invalid", () => {
+  assert.deepEqual(resolveAssistantActivity({ messages: [], total: -1 }, { total: 5 }), {
+    messages: null,
+    total: 5,
+  });
+  assert.deepEqual(resolveAssistantActivity({ messages: [], total: Number.NaN }, { total: -2 }), {
+    messages: null,
+    total: "Unavailable",
+  });
+});
+
+test("assistant activity never reports fewer records than persisted rows", () => {
+  const rows = [{ id: 3 }];
+  assert.deepEqual(resolveAssistantActivity({ messages: rows, total: 0 }, null), {
+    messages: rows,
+    total: 1,
+  });
 });
 
 test("homepage IA has a dedicated package script", () => {

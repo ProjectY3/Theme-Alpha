@@ -26,6 +26,7 @@
 - `frontend/src/components/sections/research-workspace-section.tsx`
 - `frontend/tests/homepage-information-architecture.test.mjs`
 - `frontend/src/components/sections/snap-scroll-controller.mjs`
+- `frontend/src/components/sections/live-intelligence-view-model.mjs`
 
 明确不修改：
 
@@ -221,6 +222,8 @@ git commit -m "refactor: establish homepage research workflow"
 **Files:**
 
 - Modify: `frontend/src/components/sections/report-section.tsx`
+- Modify: `frontend/tests/homepage-information-architecture.test.mjs`
+- Create: `frontend/src/components/sections/live-intelligence-view-model.mjs`
 
 - [ ] **Step 1: 保留现有 GET 数据流并删除视觉重复**
 
@@ -511,7 +514,7 @@ git status --short
 git diff --name-only
 ```
 
-Expected: 本阶段增量只包含 Scope Lock 中列出的 9 个文件，不出现 backend、scene-3d、API adapter 或 AssistantSection 修改。
+Expected: 本阶段增量只包含 Scope Lock 中列出的 10 个文件，不出现 backend、scene-3d、API adapter 或 AssistantSection 修改。
 
 ---
 

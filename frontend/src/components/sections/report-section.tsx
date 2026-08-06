@@ -9,13 +9,14 @@ import {
   fetchSignals,
 } from "@/lib/api";
 import {
-  AssistantMessage,
+  AssistantMessagesResponse,
   AssistantSummaryResponse,
   fetchAssistantMessages,
   fetchAssistantSummary,
   getAssistantRecordsMessage,
 } from "@/lib/assistant-messages";
 import { fetchMarketOverview, MarketOverview } from "@/lib/market-overview";
+import { resolveAssistantActivity } from "./live-intelligence-view-model.mjs";
 import { RevealSection } from "./reveal-section";
 
 export function ReportSection() {
@@ -23,7 +24,7 @@ export function ReportSection() {
   const [advisor, setAdvisor] = useState<AdvisorReport | null>(null);
   const [signalTotal, setSignalTotal] = useState<number | null>(null);
   const [assistantSummary, setAssistantSummary] = useState<AssistantSummaryResponse | null>(null);
-  const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[] | null>(null);
+  const [assistantMessagesResponse, setAssistantMessagesResponse] = useState<AssistantMessagesResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export function ReportSection() {
       );
       setAdvisor(advisorResult.status === "fulfilled" ? advisorResult.value : null);
       setAssistantSummary(summaryResult.status === "fulfilled" ? summaryResult.value : null);
-      setAssistantMessages(messagesResult.status === "fulfilled" ? messagesResult.value.messages : null);
+      setAssistantMessagesResponse(messagesResult.status === "fulfilled" ? messagesResult.value : null);
       setLoading(false);
     });
 
@@ -57,8 +58,9 @@ export function ReportSection() {
 
   const researchStates = buildResearchStateCounts(advisor);
   const researchStateSummary = buildResearchStateSummary(advisor);
-  const assistantRecordsMessage = getAssistantRecordsMessage(assistantMessages);
-  const latestDate = advisor?.date ?? overview?.date ?? "Unavailable";
+  const assistantActivity = resolveAssistantActivity(assistantMessagesResponse, assistantSummary);
+  const assistantRecordsMessage = getAssistantRecordsMessage(assistantActivity.messages);
+  const latestDate = advisor?.date ?? "Unavailable";
   const marketStatus = overview?.status && overview.status !== "UNKNOWN" ? overview.status : "Unavailable";
   const marketRecordDate = overview?.date ?? "Unavailable";
 
@@ -74,97 +76,95 @@ export function ReportSection() {
         <span className="text-sm text-white/40 ml-auto font-mono">{latestDate}</span>
       </div>
 
+      <p className="sr-only" role="status" aria-live="polite">
+        {loading ? "Loading live intelligence" : "Live intelligence loaded"}
+      </p>
+
       {loading ? (
-        <div className="space-y-5 animate-pulse">
-          <div className="rounded-2xl bg-white/5 h-28" />
-          <div className="rounded-2xl bg-white/5 h-40" />
-          <div className="rounded-2xl bg-white/5 h-48" />
+        <div className="grid animate-pulse gap-6 motion-reduce:animate-none lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="h-72 rounded-2xl bg-white/5" />
+          <div className="h-72 rounded-2xl bg-white/5" />
         </div>
       ) : (
         <RevealSection stagger={140}>
-          <div
-            className="rounded-2xl ring-1 ring-white/10 p-6 backdrop-blur-xl mb-5"
-            style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}
-          >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <div className="text-sm text-white/40 mb-2">Market Status</div>
-                <div className="text-2xl font-bold text-white">
-                  {marketStatus}
+          <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+            <section
+              className="flex min-h-72 flex-col rounded-2xl p-6 ring-1 ring-white/10 backdrop-blur-xl"
+              style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-white/55">Primary Research Status</h3>
+                  <div className="mt-4 text-xs uppercase tracking-[0.16em] text-white/40">
+                    Market Status
+                  </div>
+                  <div className="mt-2 text-3xl font-semibold text-cyan-300">{marketStatus}</div>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-white/60">
-                  Persisted market record · {marketRecordDate}
-                </p>
+                <dl className="space-y-3 text-right text-xs text-white/45">
+                  <div>
+                    <dt>Research date</dt>
+                    <dd className="mt-1 font-mono text-white/70">{latestDate}</dd>
+                  </div>
+                  <div>
+                    <dt>Market record date</dt>
+                    <dd className="mt-1 font-mono text-white/70">{marketRecordDate}</dd>
+                  </div>
+                </dl>
               </div>
-              <div>
-                <div className="text-sm text-white/40 mb-2">Advisor Summary</div>
-                <p className="text-sm leading-relaxed text-white/75">
-                  {researchStateSummary}
-                </p>
-              </div>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-3 mb-5 sm:grid-cols-4">
-            {researchStates.map((state) => (
-              <div
-                key={state.key}
-                className="rounded-2xl ring-1 ring-white/10 p-4 backdrop-blur-xl"
-                style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}
-              >
-                <div className="text-xs text-white/40">{state.label}</div>
-                <div className="mt-2 text-2xl font-semibold text-white">
-                  {advisor ? state.count : "Unavailable"}
-                </div>
+              <div className="mt-7">
+                <div className="text-xs uppercase tracking-[0.16em] text-white/40">Advisor Summary</div>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">{researchStateSummary}</p>
               </div>
-            ))}
-          </div>
 
-          <div className="grid gap-3 mb-5 sm:grid-cols-3">
-            {[
-              { label: "Market Records", value: overview?.recordCount ?? "Unavailable" },
-              { label: "Signal Records", value: signalTotal ?? "Unavailable" },
-              { label: "Research Outputs", value: "Not exposed by current API" },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="rounded-2xl ring-1 ring-white/10 p-5 backdrop-blur-xl"
-                style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}
-              >
-                <div className="text-sm text-white/40">{item.label}</div>
-                <div className="mt-2 text-xl font-semibold text-white">{item.value}</div>
-              </div>
-            ))}
-          </div>
-
-          <div
-            className="rounded-2xl ring-1 ring-white/10 p-5 backdrop-blur-xl"
-            style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}
-          >
-            <div className="flex items-baseline justify-between gap-3 mb-4">
-              <h3 className="text-base font-semibold">Assistant Records</h3>
-              <span className="font-mono text-sm text-white/60">
-                {assistantSummary?.total ?? "Unavailable"}
-              </span>
-            </div>
-            {assistantRecordsMessage ? (
-              <p className="text-sm text-white/40">{assistantRecordsMessage}</p>
-            ) : (
-              <div className="space-y-3">
-                {assistantMessages?.slice(0, 3).map((message, index) => (
-                  <article
-                    key={message.id ?? `${message.session}-${message.created_at ?? message.date}-${index}`}
-                    className="rounded-xl ring-1 ring-white/10 bg-white/[0.04] px-4 py-3"
-                  >
-                    <h4 className="text-sm font-medium text-white">Assistant record {index + 1}</h4>
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/45">
-                      <span>Session: {message.session}</span>
-                      <span>Recorded: {message.created_at ?? message.date}</span>
-                    </div>
-                  </article>
+              <div className="mt-auto grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/10 pt-5 sm:grid-cols-4">
+                {researchStates.map((state) => (
+                  <div key={state.key} className="flex items-baseline gap-2">
+                    <span className="font-mono text-lg font-semibold text-white">
+                      {advisor ? state.count : "Unavailable"}
+                    </span>
+                    <span className="text-xs text-white/40">{state.label}</span>
+                  </div>
                 ))}
               </div>
-            )}
+            </section>
+
+            <aside className="rounded-2xl bg-white/[0.045] p-5 ring-1 ring-white/10 backdrop-blur-xl">
+              <h3 className="text-sm font-semibold text-white/75">System Activity</h3>
+              <dl className="mt-5 divide-y divide-white/10">
+                <div className="flex items-center justify-between gap-4 py-4 first:pt-0">
+                  <dt className="text-sm text-white/50">Market Records</dt>
+                  <dd className="font-mono text-sm text-white/80">
+                    {overview?.recordCount ?? "Unavailable"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <dt className="text-sm text-white/50">Signal Records</dt>
+                  <dd className="font-mono text-sm text-white/80">{signalTotal ?? "Unavailable"}</dd>
+                </div>
+                <div className="grid grid-cols-[1fr_auto] gap-4 py-4 last:pb-0">
+                  <dt className="text-sm text-white/50">Assistant Records</dt>
+                  <dd className="min-w-0 text-right">
+                    <span className="font-mono text-sm text-white/80">{assistantActivity.total}</span>
+                    {assistantRecordsMessage ? (
+                      <p className="mt-3 text-xs leading-5 text-white/40">{assistantRecordsMessage}</p>
+                    ) : (
+                      <div className="mt-3 space-y-2 text-left">
+                        {assistantActivity.messages?.slice(0, 2).map((message, index) => (
+                          <div
+                            key={message.id ?? `${message.session}-${message.created_at ?? message.date}-${index}`}
+                            className="rounded-xl bg-white/[0.035] px-3 py-2 text-xs text-white/45 ring-1 ring-white/10"
+                          >
+                            <div>Session: {message.session}</div>
+                            <div className="mt-1">Recorded: {message.created_at ?? message.date}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </aside>
           </div>
         </RevealSection>
       )}
