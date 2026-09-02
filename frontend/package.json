@@ -7,8 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "npm run test:market-overview && npm run test:assistant-messages && npm run test:portfolio && npm run test:deployment-config && npm run test:public-readonly && npm run test:research-evidence && npm run test:research-dashboard-v2",
     "test:market-overview": "tsc -p tsconfig.market-overview-test.json && node --test tests/market-overview.test.mjs",
-    "test:assistant-messages": "tsc -p tsconfig.assistant-messages-test.json && node --test tests/assistant-messages.test.mjs"
+    "test:assistant-messages": "tsc -p tsconfig.assistant-messages-test.json && node --test tests/assistant-messages.test.mjs",
+    "test:portfolio": "node --test tests/hero-final-visual-polish.test.mjs tests/hero3d-reconciliation.test.mjs tests/portfolio-p0.test.mjs",
+    "test:deployment-config": "tsc -p tsconfig.deployment-config-test.json && node --test tests/deployment-config.test.mjs",
+    "test:public-readonly": "node --test tests/public-readonly.test.mjs",
+    "test:research-evidence": "tsc -p tsconfig.research-evidence-test.json && node --test tests/research-evidence-contract.test.mjs tests/research-evidence-ranking.test.mjs tests/research-evidence-detail.test.mjs tests/research-evidence-responsive.test.mjs",
+    "test:research-dashboard-v2": "tsc -p tsconfig.research-dashboard-v2-test.json && node --test tests/research-dashboard-v2.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -19,25 +25,26 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "gsap": "^3.15.0",
-    "lucide-react": "^1.17.0",
-    "next": "16.2.6",
+    "lightweight-charts": "^5.2.0",
+    "next": "16.3.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "recharts": "^3.8.1",
-    "shadcn": "^4.9.0",
+    "shadcn": "4.16.2",
     "tailwind-merge": "^3.6.0",
     "three": "^0.184.0",
     "tw-animate-css": "^1.4.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
+    "@emnapi/runtime": "1.11.1",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.184.1",
-    "eslint": "^9",
-    "eslint-config-next": "16.2.6",
-    "tailwindcss": "^4",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.3.0",
+    "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
 }

@@ -566,17 +566,41 @@ def generate_feishu_card(data_pack: dict, report_path: str = None) -> dict:
 
 
 def send_feishu_card(card: dict) -> bool:
-    """发送飞书卡片消息（统一通道：API > Webhook）"""
-    from theme_alpha.engines.channels.feishu import send_card_via_api
-    ok = send_card_via_api(card)
-    if ok:
-        print("[Analyst] 飞书卡片推送成功")
-    else:
-        print("[Analyst] 飞书推送失败")
-    return ok
+    """发送飞书卡片消息
+
+    Args:
+        card: 飞书卡片 JSON
+
+    Returns:
+        是否发送成功
+    """
+    cfg = load_analyst_config()
+    webhook_url = os.environ.get(cfg['feishu']['webhook_env_var'])
+
+    if not webhook_url:
+        print(f"[Analyst] 未配置 {cfg['feishu']['webhook_env_var']}，跳过飞书推送")
+        return False
+
+    try:
+        import requests
+        response = requests.post(webhook_url, json=card, timeout=10)
+        if response.status_code == 200:
+            result = response.json()
+            if result.get('StatusCode') == 0 or result.get('code') == 0:
+                print("[Analyst] 飞书卡片推送成功")
+                return True
+            else:
+                print(f"[Analyst] 飞书推送失败: {result}")
+                return False
+        else:
+            print(f"[Analyst] 飞书推送失败: HTTP {response.status_code}")
+            return False
+    except Exception as e:
+        print(f"[Analyst] 飞书推送异常: {e}")
+        return False
 
 
-def generate_analyst_report(theme: str, date: str = None, push_feishu: bool = True, output_path: str = None) -> str:
+def generate_analyst_report(theme: str, date: str = None, push_feishu: bool = False, output_path: str = None) -> str:
     """生成分析师报告并推送
 
     Args:

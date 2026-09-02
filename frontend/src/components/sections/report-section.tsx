@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchSignals, Signal } from "@/lib/api";
+import { resolveApiBaseUrl } from "@/lib/api-base";
 import { buildMarketOverview, fetchMarketOverview, MarketOverview } from "@/lib/market-overview";
 import { RevealSection } from "./reveal-section";
 
@@ -62,7 +63,7 @@ export function ReportSection() {
     Promise.all([
       fetchMarketOverview().catch(() => buildMarketOverview(null)),
       fetchSignals({ days: 1 }).catch(() => ({ signals: [], total: 0 })),
-      fetch("http://127.0.0.1:8000/daily-report?format=json").then((r) => r.json()).catch(() => null),
+      fetch(`${resolveApiBaseUrl()}/daily-report?format=json`).then((r) => r.json()).catch(() => null),
     ]).then(([marketOverview, sig, rpt]) => {
       setOverview(marketOverview);
       setSignals(sig.signals);

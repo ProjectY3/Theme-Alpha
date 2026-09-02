@@ -100,9 +100,13 @@ def _rating_changes_section(theme: str, today: str, yesterday: str) -> dict:
 
 
 
-def _advisor_section(theme: str, date: str) -> dict | None:
+def _advisor_section(
+    theme: str, date: str, initialize_schema: bool = True
+) -> dict | None:
     try:
-        report = build_advisor_report(theme, date)
+        report = build_advisor_report(
+            theme, date, initialize_schema=initialize_schema
+        )
         intraday = report.get("intraday", {})
         return {
             "summary": report.get("summary"),
@@ -125,9 +129,12 @@ def _analyst_insights_section(theme: str, date: str) -> list:
     return summarize_analyst_insights(df, limit=5)
 
 
-def generate_daily_report(date: str = None, theme: str = "AI") -> dict:
+def generate_daily_report(
+    date: str = None, theme: str = "AI", initialize_schema: bool = True
+) -> dict:
     """生成结构化日报字典"""
-    init_db()
+    if initialize_schema:
+        init_db()
     if date is None:
         date = datetime.now().strftime("%Y-%m-%d")
 
@@ -139,7 +146,9 @@ def generate_daily_report(date: str = None, theme: str = "AI") -> dict:
         "theme_strength_top": _theme_strength_section(top_n=3),
         "signals": _signals_section(date),
         "rating_changes": _rating_changes_section(theme, date, yesterday),
-        "advisor": _advisor_section(theme, date),
+        "advisor": _advisor_section(
+            theme, date, initialize_schema=initialize_schema
+        ),
         "analyst_insights": _analyst_insights_section(theme, date),
     }
 

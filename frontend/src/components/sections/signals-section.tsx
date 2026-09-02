@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { fetchSignals, Signal } from "@/lib/api";
 import { RevealSection } from "./reveal-section";
+import { ResearchSubjectLink } from "@/components/research-dashboard/research-subject-link";
 
 const TYPE_LABEL: Record<string, string> = {
   market: "市场", buy: "买入", sell: "卖出", risk: "风险", theme: "主题",
@@ -79,7 +80,8 @@ export function SignalsSection() {
         <RevealSection stagger={100}>
           <div className="rounded-2xl ring-1 ring-white/10 backdrop-blur-xl divide-y divide-white/10 overflow-hidden" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
             {signals.slice(0, 12).map((s) => (
-              <div key={s.id} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-white/[0.04] transition-colors">
+              <ResearchSubjectLink key={s.id} code={s.code} name={s.name} theme={s.theme ?? "AI"} date={s.date}
+                className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-white/[0.04] focus-visible:outline-2">
                 <span className="font-mono text-xs text-white/40 w-20 shrink-0">{s.date}</span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_COLOR[s.signal_type] || ""}`}>
                   {TYPE_LABEL[s.signal_type] || s.signal_type}
@@ -88,7 +90,7 @@ export function SignalsSection() {
                   {s.level}
                 </span>
                 <span className="truncate flex-1 text-white/80">{s.content}</span>
-              </div>
+              </ResearchSubjectLink>
             ))}
           </div>
         </RevealSection>

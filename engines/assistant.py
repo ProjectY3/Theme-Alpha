@@ -47,7 +47,12 @@ def _payload(value: Any) -> dict:
 
 
 def _dedupe_key(theme: str, date: str, session: str, source: str, code: str | None, title: str) -> str:
-    raw = "|".join([theme or "", date or "", session or "", source or "", code or "", title or ""])
+    def key_part(value: Any) -> str:
+        if value is None or pd.isna(value):
+            return ""
+        return str(value)
+
+    raw = "|".join(key_part(value) for value in (theme, date, session, source, code, title))
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
@@ -352,9 +357,26 @@ def generate_assistant_feishu_card(messages: list[dict], theme: str, date: str |
 
 
 def send_assistant_feishu_card(card: dict, webhook_env_var: str = "FEISHU_WEBHOOK_URL") -> bool:
-    """发送飞书卡片消息（统一通道）"""
-    from theme_alpha.engines.channels.feishu import send_card_via_api
-    return send_card_via_api(card)
+    """Send an assistant Feishu card. Missing webhook is a safe no-op."""
+    webhook_url = os.environ.get(webhook_env_var)
+    if not webhook_url:
+        print("[Assistant] FEISHU_WEBHOOK_URL not configured; skip push")
+        return False
+    data = json.dumps(card, ensure_ascii=False).encode("utf-8")
+    req = request.Request(
+        webhook_url,
+        data=data,
+        headers={"Content-Type": "application/json; charset=utf-8"},
+        method="POST",
+    )
+    try:
+        with request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8", errors="ignore")
+            print(f"[Assistant] Feishu response: {body[:200]}")
+        return True
+    except (error.URLError, TimeoutError) as exc:
+        print(f"[Assistant] Feishu push failed: {exc}")
+        return False
 
 
 def is_assistant_push_cooling_down(latest_pushed_at: str | None, cooldown_minutes: int,

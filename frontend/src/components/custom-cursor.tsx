@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
 
 function lerp(start: number, end: number, factor: number): number {
   return start + (end - start) * factor;
 }
 
 export function CustomCursor() {
+  const reducedMotion = useReducedMotion();
   const [isPointerFine, setIsPointerFine] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(pointer: fine)').matches : false
   );
@@ -20,17 +22,17 @@ export function CustomCursor() {
   const rafId = useRef<number | null>(null);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (reducedMotion || typeof window === 'undefined') return;
 
     const mq = window.matchMedia('(pointer: fine)');
     const onChange = (e: MediaQueryListEvent) => setIsPointerFine(e.matches);
     mq.addEventListener('change', onChange);
 
     return () => mq.removeEventListener('change', onChange);
-  }, []);
+  }, [reducedMotion]);
 
   useEffect(() => {
-    if (!isPointerFine) return;
+    if (reducedMotion || !isPointerFine) return;
 
     const previousCursor = document.body.style.cursor;
     document.body.style.cursor = 'none';
@@ -83,9 +85,9 @@ export function CustomCursor() {
       if (rafId.current !== null) cancelAnimationFrame(rafId.current);
       document.body.style.cursor = previousCursor;
     };
-  }, [isPointerFine]);
+  }, [isPointerFine, reducedMotion]);
 
-  if (!isPointerFine) return null;
+  if (reducedMotion || !isPointerFine) return null;
 
   return (
     <>

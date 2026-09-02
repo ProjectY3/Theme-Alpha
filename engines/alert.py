@@ -201,12 +201,24 @@ def generate_alert_feishu_card(alerts: list[dict], theme: str, date: str) -> dic
 
 
 def send_alert_feishu_card(card: dict) -> bool:
-    """发送飞书卡片消息（统一通道）"""
-    from theme_alpha.engines.channels.feishu import send_card_via_api
-    return send_card_via_api(card)
+    cfg = load_alert_config()
+    webhook_url = os.environ.get(cfg.get("feishu", {}).get("webhook_env_var", "FEISHU_WEBHOOK_URL"))
+    if not webhook_url:
+        print("[Alert] FEISHU_WEBHOOK_URL not configured; skip push")
+        return False
+    data = json.dumps(card, ensure_ascii=False).encode("utf-8")
+    req = request.Request(webhook_url, data=data, headers={"Content-Type": "application/json; charset=utf-8"}, method="POST")
+    try:
+        with request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8", errors="ignore")
+            print(f"[Alert] Feishu response: {body[:200]}")
+        return True
+    except (error.URLError, TimeoutError) as exc:
+        print(f"[Alert] Feishu push failed: {exc}")
+        return False
 
 
-def build_and_save_intraday_alerts(theme: str = "AI", date: str | None = None, push_feishu: bool = True) -> list[dict]:
+def build_and_save_intraday_alerts(theme: str = "AI", date: str | None = None, push_feishu: bool = False) -> list[dict]:
     """Build Advisor-based alert events, persist them, and optionally push one Feishu card."""
     init_db()
     report = build_advisor_report(theme, date)

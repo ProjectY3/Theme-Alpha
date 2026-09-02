@@ -1,0 +1,31 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": false,
+    "noEmit": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "rootDir": "src/lib",
+    "outDir": ".test-build-research-evidence",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "ES2020"
+  },
+  "files": [
+    "src/lib/api-base.ts",
+    "src/lib/research-evidence/contract.ts",
+    "src/lib/research-evidence/client.ts",
+    "src/lib/research-evidence/presentation.ts",
+    "src/lib/research-evidence/navigation.ts",
+    "src/lib/research-evidence/request-machine.ts",
+    "src/lib/research-evidence/price-presentation.ts",
+    "src/lib/research-evidence/detail-presentation.ts",
+    "src/lib/research-evidence/timeline.ts",
+    "src/lib/research-evidence/responsive-presentation.ts",
+    "src/lib/research-evidence/score-visualization.ts",
+    "src/lib/research-evidence/ranking-distribution.ts"
+  ],
+  "include": [],
+  "exclude": ["node_modules", ".next"]
+}

@@ -1,0 +1,30 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "outDir": ".test-build/research-dashboard-v2",
+    "rootDir": "src/lib",
+    "target": "ES2020"
+  },
+  "files": [
+    "src/lib/research-dashboard/navigation.ts",
+    "src/lib/research-dashboard/inspection.ts",
+    "src/lib/research-dashboard/homepage.ts",
+    "src/lib/research-dashboard/home-presentation.ts",
+    "src/lib/research-dashboard/stock-presentation.ts",
+    "src/lib/research-dashboard/key-events.ts",
+    "src/lib/research-evidence/contract.ts",
+    "src/lib/research-evidence/price-presentation.ts",
+    "src/lib/research-evidence/navigation.ts",
+    "src/lib/research-evidence/ranking-distribution.ts"
+    ,"src/lib/research-evidence/request-machine.ts"
+  ],
+  "include": [],
+  "exclude": ["node_modules", ".next"]
+}

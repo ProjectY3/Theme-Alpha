@@ -16,7 +16,7 @@
     "critical_score_min": 90
   },
   "feishu": {
-    "enabled": true,
+    "enabled": false,
     "webhook_env_var": "FEISHU_WEBHOOK_URL",
     "title": "Theme Alpha Intraday Alerts",
     "color": "blue"

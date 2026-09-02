@@ -22,7 +22,7 @@
     ]
   },
   "feishu": {
-    "enabled": true,
+    "enabled": false,
     "title": "Theme Alpha AI 执行简报",
     "color": "blue",
     "webhook_env_var": "FEISHU_WEBHOOK_URL"

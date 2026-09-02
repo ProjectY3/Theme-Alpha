@@ -17,7 +17,7 @@ def run_assistant_once(
     theme: str = "AI",
     date: str | None = None,
     session: str = "auto",
-    push: bool = True,
+    push: bool = False,
 ) -> dict:
     """Generate assistant messages once and optionally push unpushed messages."""
     messages = build_assistant_messages(theme=theme, date=date, session=session, persist=True)

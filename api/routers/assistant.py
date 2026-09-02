@@ -3,8 +3,8 @@ from typing import Optional
 
 from fastapi import APIRouter
 
+from theme_alpha.api.serialization import json_safe_records
 from theme_alpha.database.db import (
-    init_db,
     mark_assistant_message_read,
     query_assistant_messages,
     summarize_assistant_messages,
@@ -20,7 +20,6 @@ def assistant_summary(
     date: Optional[str] = None,
 ):
     """Return assistant inbox counts for the latest or selected date."""
-    init_db()
     return summarize_assistant_messages(theme=theme, date=date)
 
 
@@ -33,7 +32,6 @@ def assistant_messages(
     limit: int = 50,
 ):
     """Return persisted assistant messages for dashboard and notification clients."""
-    init_db()
     df = query_assistant_messages(
         theme=theme,
         date=date,
@@ -43,13 +41,12 @@ def assistant_messages(
     )
     if df.empty:
         return {"messages": [], "total": 0}
-    return {"messages": df.to_dict(orient="records"), "total": len(df)}
+    return {"messages": json_safe_records(df), "total": len(df)}
 
 
 @router.post("/messages/{message_id}/read")
 def ack_assistant_message(message_id: int):
     """Mark one assistant message as read after the user acknowledges it."""
-    init_db()
     return {"ok": mark_assistant_message_read(message_id), "id": message_id}
 
 
@@ -69,7 +66,7 @@ def run_assistant(
     theme: str = "AI",
     date: Optional[str] = None,
     session: str = "auto",
-    push: bool = True,
+    push: bool = False,
 ):
     """Generate current assistant messages once and optionally push new reminders."""
     messages = build_assistant_messages(theme=theme, date=date, session=session, persist=True)

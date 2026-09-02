@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 /**
  * 主题星系区块的滚动淡出包装。
@@ -9,12 +10,15 @@ import { useEffect, useRef, useState } from "react";
  */
 export function ThemeFadeOut({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
   const [style, setStyle] = useState<{ opacity: number; transform: string }>({
     opacity: 1,
     transform: "translateY(0)",
   });
 
   useEffect(() => {
+    if (reducedMotion) return;
+
     const onScroll = () => {
       const vh = window.innerHeight;
       const y = window.scrollY;
@@ -28,17 +32,17 @@ export function ThemeFadeOut({ children }: { children: React.ReactNode }) {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <div
       ref={ref}
-      className="h-screen"
+      className="min-h-[100dvh]"
       style={{
-        opacity: style.opacity,
-        transform: style.transform,
-        pointerEvents: style.opacity < 0.05 ? "none" : "auto",
-        willChange: "opacity, transform"
+        opacity: reducedMotion ? 1 : style.opacity,
+        transform: reducedMotion ? "none" : style.transform,
+        pointerEvents: reducedMotion || style.opacity >= 0.05 ? "auto" : "none",
+        willChange: reducedMotion ? "auto" : "opacity, transform",
       }}
     >
       {children}

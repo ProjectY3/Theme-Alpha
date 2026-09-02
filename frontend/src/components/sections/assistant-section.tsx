@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ASSISTANT_PRIORITY_LABEL,
   ASSISTANT_SESSION_LABEL,
@@ -9,10 +9,8 @@ import {
   AssistantSummaryResponse,
   fetchAssistantMessages,
   fetchAssistantSummary,
-  generateAssistantMessages,
-  markAssistantMessageRead,
-  runAssistantMessages,
 } from "@/lib/assistant-messages";
+import { ResearchSubjectLink } from "@/components/research-dashboard/research-subject-link";
 import { RevealSection } from "./reveal-section";
 
 const SESSION_FILTERS: Array<{ value: AssistantSession | ""; label: string }> = [
@@ -34,37 +32,8 @@ const SESSION_CLASS: Record<AssistantSession, string> = {
   post_market: "text-violet-200",
 };
 
-function decrementSummary(
-  summary: AssistantSummaryResponse | null,
-  message: AssistantMessage,
-): AssistantSummaryResponse | null {
-  if (!summary || message.status === "read") return summary;
-  const sessionSummary = summary.by_session[message.session];
-  const criticalDelta = message.priority === "critical" ? 1 : 0;
-  return {
-    ...summary,
-    unread: Math.max(0, summary.unread - 1),
-    critical_unread: Math.max(0, summary.critical_unread - criticalDelta),
-    by_session: {
-      ...summary.by_session,
-      [message.session]: {
-        ...sessionSummary,
-        unread: Math.max(0, sessionSummary.unread - 1),
-        critical_unread: Math.max(0, sessionSummary.critical_unread - criticalDelta),
-      },
-    },
-  };
-}
-
-function MessageCard({
-  message,
-  onMarkRead,
-}: {
-  message: AssistantMessage;
-  onMarkRead: (message: AssistantMessage) => Promise<void>;
-}) {
+function MessageCard({ message }: { message: AssistantMessage }) {
   const priority = message.priority || "info";
-  const canMarkRead = Boolean(message.id) && message.status !== "read";
   return (
     <article className="rounded-xl ring-1 ring-white/10 bg-white/[0.04] px-4 py-4">
       <div className="flex items-start gap-3">
@@ -78,20 +47,16 @@ function MessageCard({
               {ASSISTANT_PRIORITY_LABEL[priority] || priority}
             </span>
             {message.name && (
-              <span className="font-mono text-[11px] text-white/40">
-                {message.name}{message.code ? ` ${message.code}` : ""}
-              </span>
-            )}
-            {canMarkRead && (
-              <button
-                type="button"
-                onClick={() => {
-                  void onMarkRead(message);
-                }}
-                className="ml-auto rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-white/55 ring-1 ring-white/15 transition hover:text-white hover:ring-white/30"
+              <ResearchSubjectLink
+                code={message.code}
+                name={message.name}
+                theme={message.theme ?? "AI"}
+                date={message.date}
+                className="font-mono text-[11px] text-white/40 underline-offset-4 hover:underline focus-visible:outline-2"
               >
-                已读
-              </button>
+                {message.name}
+                {message.code ? ` ${message.code}` : ""}
+              </ResearchSubjectLink>
             )}
           </div>
           <h3 className="mt-2 text-base font-semibold text-white">{message.title}</h3>
@@ -114,8 +79,7 @@ export function AssistantSection() {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [summary, setSummary] = useState<AssistantSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [runStatus, setRunStatus] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<AssistantSession | "">("");
 
   useEffect(() => {
@@ -123,15 +87,7 @@ export function AssistantSection() {
     fetchAssistantMessages({ theme: "AI", session: session || undefined, limit: 20 })
       .then(async (res) => {
         if (cancelled) return;
-        if (res.messages.length > 0) {
-          setMessages(res.messages);
-          return;
-        }
-        const generated = await generateAssistantMessages({
-          theme: "AI",
-          session: session || "all",
-        });
-        if (!cancelled) setMessages(generated.messages);
+        setMessages(res.messages);
       })
       .then(async () => {
         try {
@@ -145,6 +101,7 @@ export function AssistantSection() {
         if (!cancelled) {
           setMessages([]);
           setSummary(null);
+          setError("助手提醒暂时不可用，请稍后重试。");
         }
       })
       .finally(() => {
@@ -155,75 +112,11 @@ export function AssistantSection() {
     };
   }, [session]);
 
-  const handleMarkRead = useCallback(async (message: AssistantMessage) => {
-    if (!message.id) return;
-    const result = await markAssistantMessageRead({ id: message.id });
-    if (!result.ok) return;
-    setSummary((current) => decrementSummary(current, message));
-    setMessages((current) =>
-      current.map((item) =>
-        item.id === message.id ? { ...item, status: "read" } : item,
-      ),
-    );
-  }, []);
-
-  const handleRunAssistant = useCallback(async () => {
-    setSyncing(true);
-    setLoading(true);
-    setRunStatus("");
-    try {
-      const runResult = await runAssistantMessages({
-        theme: "AI",
-        session: session || "auto",
-        push: true,
-      });
-      const nextMessages = await fetchAssistantMessages({
-        theme: "AI",
-        session: session || undefined,
-        limit: 20,
-      });
-      setMessages(nextMessages.messages);
-      if (runResult.summary) {
-        setSummary(runResult.summary);
-      } else {
-        try {
-          setSummary(await fetchAssistantSummary({ theme: "AI" }));
-        } catch {
-          setSummary(null);
-        }
-      }
-      setRunStatus(`Generated ${runResult.generated} · ${runResult.pushed ? "Pushed" : "Not pushed"}`);
-    } catch {
-      setMessages([]);
-      setSummary(null);
-      setRunStatus("Sync failed");
-    } finally {
-      setLoading(false);
-      setSyncing(false);
-    }
-  }, [session]);
-
   return (
     <div className="w-full max-w-4xl mx-auto px-6 py-20 text-white">
       <div className="flex items-center gap-3 mb-8">
         <h2 className="text-3xl font-bold tracking-tight">AI 盘中助手</h2>
-        <button
-          type="button"
-          onClick={() => {
-            void handleRunAssistant();
-          }}
-          disabled={syncing}
-          className="ml-auto rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white/62 ring-1 ring-white/15 transition hover:text-white hover:ring-white/30 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {syncing ? "Syncing" : "Sync"}
-        </button>
       </div>
-
-      {runStatus && (
-        <div className="mb-4 text-xs font-medium text-white/42">
-          {runStatus}
-        </div>
-      )}
 
       {summary && (
         <div className="mb-5 grid grid-cols-3 gap-2 text-sm">
@@ -250,6 +143,7 @@ export function AssistantSection() {
             key={item.value}
             onClick={() => {
               setLoading(true);
+              setError(null);
               setSession(item.value);
             }}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
@@ -265,6 +159,13 @@ export function AssistantSection() {
 
       {loading ? (
         <div className="rounded-2xl bg-white/5 animate-pulse h-80" />
+      ) : error ? (
+        <div
+          role="alert"
+          className="rounded-2xl ring-1 ring-red-400/25 bg-red-500/[0.08] p-12 text-center text-red-100/80 backdrop-blur-xl"
+        >
+          {error}
+        </div>
       ) : messages.length === 0 ? (
         <div className="rounded-2xl ring-1 ring-white/10 p-12 text-center text-white/42 backdrop-blur-xl" style={{ backgroundColor: "rgba(7, 11, 22, 0.94)" }}>
           暂无助手提醒
@@ -276,7 +177,6 @@ export function AssistantSection() {
               <MessageCard
                 key={message.id ?? `${message.title}-${index}`}
                 message={message}
-                onMarkRead={handleMarkRead}
               />
             ))}
           </div>

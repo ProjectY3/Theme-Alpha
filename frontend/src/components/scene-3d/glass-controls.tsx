@@ -91,7 +91,7 @@ export function CapsuleBar({
     <div
       role="toolbar"
       aria-label="View modes"
-      className="fixed bottom-8 left-1/2 z-40 -translate-x-1/2 rounded-full bg-white/5 px-2 py-2 ring-1 ring-white/15 backdrop-blur-xl"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-white/5 px-2 py-1.5 ring-1 ring-white/15 backdrop-blur-xl sm:py-2"
     >
       <div className="flex items-center gap-1">
         {items.map((item) => {
@@ -102,7 +102,7 @@ export function CapsuleBar({
               type="button"
               onClick={() => handleSelect(item)}
               aria-pressed={isActive}
-              className={`rounded-full px-4 py-1.5 text-xs uppercase tracking-widest transition-colors duration-300 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+              className={`min-h-11 touch-manipulation rounded-full px-3 py-1.5 text-xs uppercase tracking-wider transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/60 sm:px-4 sm:tracking-widest ${
                 isActive
                   ? 'bg-white/15 text-white'
                   : 'text-white/50 hover:bg-white/5 hover:text-white/80'

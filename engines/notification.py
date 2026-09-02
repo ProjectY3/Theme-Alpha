@@ -1,22 +1,10 @@
 """Notification Engine — 统一推送架构"""
-import os
-from pathlib import Path
 from typing import List
-
-# 加载 .env（解决 bash source 不 export 导致子进程读不到环境变量的问题）
-try:
-    from dotenv import load_dotenv
-    _env_path = Path(__file__).resolve().parent.parent / ".env"
-    if _env_path.exists():
-        load_dotenv(_env_path)
-except ImportError:
-    pass
 
 from theme_alpha.config import load_notification_config
 from theme_alpha.database.db import init_db, save_notification
 from theme_alpha.engines.channels.base import NotificationChannel
 from theme_alpha.engines.channels.feishu import FeishuChannel
-from theme_alpha.engines.channels.email import EmailChannel
 
 LEVEL_ORDER = {"info": 0, "warning": 1, "critical": 2}
 
@@ -34,10 +22,6 @@ class NotificationEngine:
         if feishu_cfg.get("enabled"):
             env_var = feishu_cfg.get("webhook_env", "FEISHU_WEBHOOK_URL")
             self.channels.append(FeishuChannel(webhook_env=env_var))
-
-        email_cfg = cfg.get("email", {})
-        if email_cfg.get("enabled") or os.environ.get("EMAIL_ON", "").lower() == "true":
-            self.channels.append(EmailChannel())
 
     def register(self, channel: NotificationChannel):
         self.channels.append(channel)

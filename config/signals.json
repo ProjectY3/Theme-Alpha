@@ -19,24 +19,5 @@
   "theme_signal": {
     "enabled": true,
     "rank_change_threshold": 3
-  },
-  "volume_price": {
-    "enabled": true,
-    "high_volume_multiplier": 1.5,
-    "high_volume_lookback_days": 120,
-    "rule_27_consecutive_red_days": 4,
-    "rule_11_ladder_volume_days": 3,
-    "rule_22_three_white_soldiers": true,
-    "rule_24_upper_shadow_breakout": true,
-    "dragon_return": {
-      "enabled": true,
-      "min_wave_pct": 0.25,
-      "min_lower_shadow_ratio": 1.8,
-      "max_next_day_change_pct": 2.5
-    },
-    "shrinking_volume_filter": {
-      "enabled": true,
-      "volume_ratio": 0.85
-    }
   }
 }

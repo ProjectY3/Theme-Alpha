@@ -1,8 +1,9 @@
 """Market Risk Engine — 大盘监控与红绿灯状态机"""
-from datetime import datetime, timedelta
+import math
+from datetime import datetime
 from typing import Optional
 
-import baostock as bs
+import akshare as ak
 import pandas as pd
 
 from theme_alpha.config import load_market_config
@@ -11,54 +12,82 @@ from theme_alpha.database.db import (
 )
 
 
-def _akshare_code_to_baostock(code: str) -> str:
-    """akshare 的指数代码 → baostock 格式
-
-    akshare: "000001" → baostock: "sh.000001"
-    akshare: "399006" → baostock: "sz.399006"
-    """
-    if code.startswith("39"):
-        return f"sz.{code}"
-    return f"sh.{code}"
+class MarketDataIncompleteError(RuntimeError):
+    """Raised when the configured market index set is not current and complete."""
 
 
-def fetch_index_change(code: str) -> Optional[float]:
-    """获取指数最新涨跌幅。失败返回 None"""
-    try:
-        bs_code = _akshare_code_to_baostock(code)
-        end_date = datetime.now().strftime("%Y-%m-%d")
-        start_date = (datetime.now() - timedelta(days=10)).strftime("%Y-%m-%d")
+def _sina_index_symbol(code: str) -> str:
+    return f"sz{code}" if code.startswith("399") else f"sh{code}"
 
-        rs = bs.query_history_k_data_plus(
-            bs_code,
-            "date,close",
-            start_date=start_date,
-            end_date=end_date,
-            frequency="d",
-            adjustflag="3"
-        )
-        if rs.error_code != '0':
-            print(f"  [WARN] baostock query error: {rs.error_msg}")
-            return None
 
-        df = rs.get_data()
-        if df is None or df.empty:
-            return None
-
-        df = df.sort_values("date")
-        if len(df) < 2:
-            return None
-
-        last = float(df.iloc[-1]["close"])
-        prev = float(df.iloc[-2]["close"])
-        if prev == 0:
-            return None
-
-        change = (last - prev) / prev * 100
-        return round(change, 2)
-    except Exception as e:
-        print(f"  [WARN] 指数 {code} 获取失败: {e}")
+def _calculate_index_change(
+    df: pd.DataFrame, expected_date: str
+) -> Optional[float]:
+    if df is None or df.empty or not {"date", "close"}.issubset(df.columns):
         return None
+    normalized = df[["date", "close"]].copy()
+    normalized["date"] = pd.to_datetime(
+        normalized["date"], errors="coerce"
+    ).dt.strftime("%Y-%m-%d")
+    normalized["close"] = pd.to_numeric(normalized["close"], errors="coerce")
+    normalized = normalized.dropna().sort_values("date").reset_index(drop=True)
+    current_rows = normalized[normalized["date"] == expected_date]
+    previous_rows = normalized[normalized["date"] < expected_date]
+    if current_rows.empty or previous_rows.empty:
+        return None
+    current_close = float(current_rows.iloc[-1]["close"])
+    previous_close = float(previous_rows.iloc[-1]["close"])
+    if (
+        not math.isfinite(current_close)
+        or not math.isfinite(previous_close)
+        or previous_close <= 0
+    ):
+        return None
+    return round((current_close - previous_close) / previous_close * 100, 2)
+
+
+def _fetch_index_change_with_provider(
+    code: str, expected_date: str
+) -> tuple[Optional[float], Optional[str]]:
+    primary_reason = "unknown"
+    try:
+        df = ak.stock_zh_index_daily_em(symbol=code)
+        change = _calculate_index_change(df, expected_date)
+        if change is not None:
+            return change, "eastmoney"
+        primary_reason = f"missing_expected_date={expected_date}"
+    except Exception as exc:
+        primary_reason = f"{type(exc).__name__}: {exc}"
+
+    print(
+        f"  primary_provider=eastmoney index={code} status=failed "
+        f"reason={primary_reason}"
+    )
+    try:
+        fallback_df = ak.stock_zh_index_daily(symbol=_sina_index_symbol(code))
+        change = _calculate_index_change(fallback_df, expected_date)
+        if change is not None:
+            print(f"  fallback_provider=sina index={code} status=success")
+            return change, "sina"
+        print(
+            f"  fallback_provider=sina index={code} status=failed "
+            f"reason=missing_expected_date={expected_date}"
+        )
+    except Exception as exc:
+        print(
+            f"  fallback_provider=sina index={code} status=failed "
+            f"reason={type(exc).__name__}: {exc}"
+        )
+    return None, None
+
+
+def fetch_index_change(
+    code: str, expected_date: str | None = None
+) -> Optional[float]:
+    """获取指数指定日期涨跌幅；主源失败或不完整时使用新浪。"""
+    expected_date = expected_date or datetime.now().strftime("%Y-%m-%d")
+    change, _provider = _fetch_index_change_with_provider(code, expected_date)
+    return change
 
 
 def classify_status(changes: dict, config: dict) -> tuple:
@@ -95,43 +124,52 @@ def classify_status(changes: dict, config: dict) -> tuple:
     return status, detail
 
 
-def evaluate_market() -> dict:
+def evaluate_market(expected_date: str | None = None) -> dict:
     """评估当前市场状态并保存"""
     init_db()
     config = load_market_config()
     indices = config["indices"]
+    expected_date = expected_date or datetime.now().strftime("%Y-%m-%d")
 
-    # baostock login
-    lg = bs.login()
-    if lg.error_code != '0':
-        print(f"[Market Engine] baostock login failed: {lg.error_msg}")
-        return {"date": datetime.now().strftime("%Y-%m-%d"), "status": "UNKNOWN", "error": lg.error_msg}
+    print("[Market Engine] 获取大盘指数...")
+    changes = {}
+    provider_counts = {"eastmoney": 0, "sina": 0}
+    for key, info in indices.items():
+        change, provider = _fetch_index_change_with_provider(
+            info["code"], expected_date
+        )
+        if change is not None:
+            print(f"  {info['name']}({info['code']}): {change:+.2f}%")
+            provider_counts[provider] += 1
+        changes[key] = change
 
-    try:
-        print("[Market Engine] 获取大盘指数...")
-        changes = {}
-        for key, info in indices.items():
-            change = fetch_index_change(info["code"])
-            if change is not None:
-                print(f"  {info['name']}({info['code']}): {change:+.2f}%")
-            changes[key] = change
+    valid_count = sum(value is not None for value in changes.values())
+    print(
+        f"index_coverage={valid_count}/{len(indices)} "
+        f"primary_provider=eastmoney primary_success={provider_counts['eastmoney']} "
+        f"fallback_provider=sina fallback_success={provider_counts['sina']}"
+    )
+    if valid_count != len(indices):
+        missing = ",".join(key for key, value in changes.items() if value is None)
+        raise MarketDataIncompleteError(
+            f"market index coverage incomplete for {expected_date}: "
+            f"{valid_count}/{len(indices)} current; missing={missing}"
+        )
 
-        status, detail = classify_status(changes, config)
-        date = datetime.now().strftime("%Y-%m-%d")
+    status, detail = classify_status(changes, config)
+    date = expected_date
 
-        print(f"[Market Engine] 当前状态: {status}")
-        print(f"  详情: {detail}")
+    print(f"[Market Engine] 当前状态: {status}")
+    print(f"  详情: {detail}")
 
-        save_market_status(date, status, changes, detail)
+    save_market_status(date, status, changes, detail)
 
-        return {
-            "date": date,
-            "status": status,
-            "changes": changes,
-            "detail": detail,
-        }
-    finally:
-        bs.logout()
+    return {
+        "date": date,
+        "status": status,
+        "changes": changes,
+        "detail": detail,
+    }
 
 
 def is_buy_blocked() -> bool:

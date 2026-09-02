@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 const SECTION_IDS = ["section-themes", "section-report", "section-assistant", "section-signals"];
 
@@ -13,7 +14,11 @@ const SECTION_IDS = ["section-themes", "section-report", "section-assistant", "s
  * 只有当 3D 已拉到全景、滚轮事件冒泡到 window 时，这里才会接管吸附。
  */
 export function SnapScroll() {
+  const reducedMotion = useReducedMotion();
+
   useEffect(() => {
+    if (reducedMotion) return;
+
     let snapTimer: ReturnType<typeof setTimeout> | null = null;
     let isSnapping = false;
     let lastWheelTime = 0;
@@ -77,7 +82,7 @@ export function SnapScroll() {
       window.removeEventListener("wheel", onWheel);
       if (snapTimer) clearTimeout(snapTimer);
     };
-  }, []);
+  }, [reducedMotion]);
 
   return null;
 }

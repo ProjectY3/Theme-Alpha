@@ -39,15 +39,25 @@ def test_config_loading():
 
     theme = load_theme_config("AI")
     assert theme["theme_name"] == "AI"
-    assert len(theme["stocks"]) >= 80
+    stocks = theme["stocks"]
+    assert stocks
+    codes = [stock["code"] for stock in stocks]
+    names = {stock["name"] for stock in stocks}
+    assert len(codes) == len(set(codes))
+    assert all(isinstance(code, str) and len(code) == 6 and code.isdigit() for code in codes)
+    assert all(stock["market"] in {"sh", "sz"} for stock in stocks)
 
     concepts = load_theme_concepts("AI")
-    assert "中际旭创" in concepts
-    assert "光模块" in concepts["中际旭创"]
+    assert concepts
+    assert set(concepts).issubset(names)
+    assert all(
+        isinstance(labels, list) and labels and all(isinstance(label, str) for label in labels)
+        for labels in concepts.values()
+    )
 
     print("  PASS - 配置加载正常")
     print(f"  - 评分权重: {scoring['weights']}")
-    print(f"  - AI股票池: {len(theme['stocks'])}只")
+    print(f"  - AI示例研究范围: {len(stocks)}只")
     print(f"  - 概念映射: {len(concepts)}只股票")
 
 

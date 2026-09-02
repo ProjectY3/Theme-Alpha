@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, Children } from "react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 interface RevealSectionProps {
   children: React.ReactNode;
@@ -13,9 +14,12 @@ interface RevealSectionProps {
  */
 export function RevealSection({ children, stagger = 100 }: RevealSectionProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
+    if (reducedMotion) return;
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -30,7 +34,7 @@ export function RevealSection({ children, stagger = 100 }: RevealSectionProps) {
     }
 
     return () => observer.disconnect();
-  }, []);
+  }, [reducedMotion]);
 
   const childArray = Children.toArray(children);
 
@@ -40,9 +44,11 @@ export function RevealSection({ children, stagger = 100 }: RevealSectionProps) {
         <div
           key={index}
           style={{
-            opacity: isVisible ? 1 : 0,
-            transform: isVisible ? "translateY(0)" : "translateY(20px)",
-            transition: `opacity 0.6s ease-out ${index * stagger}ms, transform 0.6s ease-out ${index * stagger}ms`,
+            opacity: reducedMotion ? 1 : isVisible ? 1 : 0,
+            transform: reducedMotion ? "none" : isVisible ? "translateY(0)" : "translateY(20px)",
+            transition: reducedMotion
+              ? "none"
+              : `opacity 0.6s ease-out ${index * stagger}ms, transform 0.6s ease-out ${index * stagger}ms`,
           }}
         >
           {child}

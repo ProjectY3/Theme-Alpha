@@ -1,7 +1,7 @@
 {
   "channels": {
     "feishu": {
-      "enabled": true,
+      "enabled": false,
       "webhook_env": "FEISHU_WEBHOOK_URL",
       "card_template": "default"
     },

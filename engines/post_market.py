@@ -22,7 +22,7 @@ def push_post_market_digest(markdown: str, date: str, theme: str = "AI") -> dict
 def run_post_market_close_loop(
     theme: str = "AI",
     date: str | None = None,
-    push_feishu: bool = True,
+    push_feishu: bool = False,
     run_validation: bool = True,
     horizon_days: int = 1,
 ) -> dict:

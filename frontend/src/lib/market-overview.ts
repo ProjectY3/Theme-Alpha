@@ -1,4 +1,5 @@
 import type { MarketStatus } from "./api";
+import { resolveApiBaseUrl } from "./api-base";
 
 export type MarketStatusCode = "GREEN" | "YELLOW" | "ORANGE" | "RED" | "UNKNOWN";
 export type MarketIndexKey = "sh" | "hs300" | "zz500" | "zz1000" | "cyb";
@@ -59,8 +60,6 @@ type Fetcher = (url: string, init?: RequestInit) => Promise<{
 type RawMarketStatus = Partial<MarketStatus> & {
   changes?: Partial<Record<MarketIndexKey, number | null>>;
 };
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 const MARKET_INDEXES: Array<{ key: MarketIndexKey; label: string }> = [
   { key: "sh", label: "上证指数" },
@@ -157,7 +156,7 @@ export function buildMarketOverview(
 export async function fetchMarketOverview(
   options: FetchMarketOverviewOptions = {},
 ): Promise<MarketOverview> {
-  const baseUrl = (options.baseUrl ?? API_BASE).replace(/\/$/, "");
+  const baseUrl = resolveApiBaseUrl(options.baseUrl);
   const fetcher = options.fetcher ?? fetch;
   const historyDays = options.historyDays ?? 30;
 

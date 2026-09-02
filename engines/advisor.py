@@ -85,9 +85,11 @@ def collect_advisor_inputs(
     date: str | None = None,
     human_insights: list[dict] | None = None,
     news_signals: list[dict] | None = None,
+    initialize_schema: bool = True,
 ) -> dict:
     """Collect the data pack used by Advisor Engine."""
-    init_db()
+    if initialize_schema:
+        init_db()
     data_pack = collect_analyst_data_pack(theme, date)
     actual_date = data_pack.get("date") or date
     if human_insights is None:
@@ -116,11 +118,18 @@ def build_advisor_report(
     date: str | None = None,
     human_insights: list[dict] | None = None,
     news_signals: list[dict] | None = None,
+    initialize_schema: bool = True,
 ) -> dict:
     """Build structured trading advice from existing Theme Alpha data."""
     cfg = load_advisor_config()
     limits = cfg["limits"]
-    inputs = collect_advisor_inputs(theme, date, human_insights, news_signals)
+    inputs = collect_advisor_inputs(
+        theme,
+        date,
+        human_insights,
+        news_signals,
+        initialize_schema=initialize_schema,
+    )
     data = inputs["analyst_data"]
 
     if data.get("error"):
@@ -268,8 +277,8 @@ def advisor_to_markdown(report: dict) -> str:
             change = line.get("rank_change", 0)
             arrow = f" \u2191{change}" if change > 0 else f" \u2193{abs(change)}" if change < 0 else ""
             leaders = "\u3001".join(line.get("leader_names") or [])
-            dragon_label = _t('\u9f99\u5934')
-            strength_label = _t('\u5f3a\u5ea6')
+            dragon_label = _t("\u9f99\u5934")
+            strength_label = _t("\u5f3a\u5ea6")
             tail = f" | {dragon_label}: {leaders}" if leaders else ""
             lines.append(f"- {line.get('label')} | {strength_label} {line.get('strength', 0):.1f}{arrow}{tail}")
     else:
@@ -364,12 +373,29 @@ def generate_advisor_feishu_card(report: dict, report_path: str | None = None) -
 
 
 def send_advisor_feishu_card(card: dict) -> bool:
-    """发送飞书卡片消息（统一通道）"""
-    from theme_alpha.engines.channels.feishu import send_card_via_api
-    return send_card_via_api(card)
+    cfg = load_advisor_config()
+    webhook_url = os.environ.get(cfg["feishu"]["webhook_env_var"])
+    if not webhook_url:
+        print("[Advisor] Feishu webhook not configured, skip push")
+        return False
+    try:
+        import requests
+
+        response = requests.post(webhook_url, json=card, timeout=10)
+        if response.status_code != 200:
+            print(f"[Advisor] Feishu push failed: HTTP {response.status_code}")
+            return False
+        result = response.json()
+        ok = result.get("StatusCode") == 0 or result.get("code") == 0
+        if not ok:
+            print(f"[Advisor] Feishu push failed: {result}")
+        return ok
+    except Exception as exc:
+        print(f"[Advisor] Feishu push exception: {exc}")
+        return False
 
 
-def generate_advisor_report(theme: str, date: str | None = None, push_feishu: bool = True, output_path: str | None = None) -> str:
+def generate_advisor_report(theme: str, date: str | None = None, push_feishu: bool = False, output_path: str | None = None) -> str:
     cfg = load_advisor_config()
     report = build_advisor_report(theme, date)
     output_file = Path(output_path) if output_path else BASE_DIR / cfg["report"]["output_path"]

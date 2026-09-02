@@ -182,12 +182,17 @@ def generate_risk_signals(theme: str) -> list:
     return signals
 
 
-def generate_market_signal(prev_status: str, curr_status: str, detail: str) -> Optional[dict]:
+def generate_market_signal(
+    prev_status: str,
+    curr_status: str,
+    detail: str,
+    date: str | None = None,
+) -> Optional[dict]:
     """市场状态变化时生成信号"""
     if prev_status == curr_status:
         return None
 
-    date = datetime.now().strftime("%Y-%m-%d")
+    date = date or datetime.now().strftime("%Y-%m-%d")
     content = f"市场状态: {prev_status or '初始'} → {curr_status} | {detail}"
     level = "critical" if curr_status == "RED" else "warning" if curr_status == "ORANGE" else "info"
 
@@ -207,22 +212,11 @@ def run_all_signals(theme: str) -> dict:
     """运行所有信号生成"""
     init_db()
     print(f"[Signal Engine] 运行 {theme} 信号生成...")
-
-    # 基础信号
-    result = {
+    return {
         "buy": generate_buy_signals(theme),
         "sell": generate_sell_signals(theme),
         "risk": generate_risk_signals(theme),
     }
-
-    # 量价信号引擎
-    from theme_alpha.engines.volume_price import generate_volume_price_signals
-    vp_result = generate_volume_price_signals(theme)
-    result["buy"].extend(vp_result["buy"])
-    result["sell"].extend(vp_result["sell"])
-    result["risk"].extend(vp_result["risk"])
-
-    return result
 
 
 if __name__ == "__main__":

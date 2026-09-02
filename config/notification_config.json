@@ -2,19 +2,19 @@
   "_comment": "Theme Alpha 通知配置",
   "channels": {
     "feishu": {
-      "enabled": true,
+      "enabled": false,
       "webhook_env": "FEISHU_WEBHOOK_URL",
       "description": "飞书机器人webhook推送"
     }
   },
   "rules": {
     "market": {
-      "enabled": true,
+      "enabled": false,
       "level": "info",
       "description": "市场状态变化通知"
     },
     "buy": {
-      "enabled": true,
+      "enabled": false,
       "level_map": {
         "strong": "critical",
         "normal": "warning",
@@ -23,28 +23,24 @@
       "description": "买入信号（按强度分级）"
     },
     "sell": {
-      "enabled": true,
+      "enabled": false,
       "level": "warning",
       "description": "卖出信号（仅持仓股触发）"
     },
     "risk": {
-      "enabled": true,
+      "enabled": false,
       "level": "critical",
       "description": "风险预警信号"
     },
     "theme": {
-      "enabled": true,
+      "enabled": false,
       "level": "info",
       "description": "主题强度变化信号"
     },
     "summary": {
-      "enabled": true,
+      "enabled": false,
       "level": "info",
       "description": "收盘复盘日报"
     }
-  },
-  "schedule": {
-    "daily_report_time": "15:30",
-    "description": "每日收盘后推送复盘报告"
   }
 }

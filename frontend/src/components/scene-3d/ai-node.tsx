@@ -1,26 +1,30 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { Text, Billboard } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Billboard, Text } from '@react-three/drei';
 import * as THREE from 'three';
+
+export type AINodeKind = "core" | "stage";
+
+const STAGE_LABEL_FONT_SCALE = 0.3;
+const CORE_LABEL_FONT_SCALE = 0.22;
 
 interface AINodeProps {
   position: [number, number, number];
   label: string;
   color?: string;
   size?: number;
+  kind?: AINodeKind;
   hasIndicator?: boolean;
   labelColor?: string;
-  /** 是否显示装饰轨道环（恒星 true，卫星 false） */
+  /** Retained for compatibility with the archived galaxy component. */
   showRings?: boolean;
   onClick?: () => void;
   onHoverChange?: (hovered: boolean) => void;
+  active?: boolean;
 }
 
-/**
- * 软渐变圆形贴图：5 段 alpha stop，平滑过渡无硬边
- */
 function createSoftGlowTexture(): THREE.Texture {
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -28,49 +32,43 @@ function createSoftGlowTexture(): THREE.Texture {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.Texture();
-  const cx = size / 2;
-  const gradient = ctx.createRadialGradient(cx, cx, 0, cx, cx, cx);
+  const center = size / 2;
+  const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
   gradient.addColorStop(0, 'rgba(255,255,255,1)');
-  gradient.addColorStop(0.12, 'rgba(255,255,255,0.85)');
-  gradient.addColorStop(0.32, 'rgba(255,255,255,0.45)');
-  gradient.addColorStop(0.6, 'rgba(255,255,255,0.12)');
-  gradient.addColorStop(0.85, 'rgba(255,255,255,0.025)');
+  gradient.addColorStop(0.16, 'rgba(255,255,255,0.7)');
+  gradient.addColorStop(0.42, 'rgba(255,255,255,0.24)');
+  gradient.addColorStop(0.74, 'rgba(255,255,255,0.045)');
   gradient.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
-  return tex;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
 }
 
-/**
- * 菲涅尔着色器：球体中心实色，silhouette 边缘 alpha 渐变到 0
- * 让球体跟外面的光晕无缝融合，看不出多边形轮廓
- */
-const FRESNEL_VERT = /* glsl */ `
+const RIM_VERT = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vViewPosition;
   void main() {
     vNormal = normalize(normalMatrix * normal);
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vViewPosition = -mv.xyz;
-    gl_Position = projectionMatrix * mv;
+    vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+    vViewPosition = -viewPosition.xyz;
+    gl_Position = projectionMatrix * viewPosition;
   }
 `;
 
-const FRESNEL_FRAG = /* glsl */ `
+const RIM_FRAG = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vViewPosition;
   uniform vec3 uColor;
   uniform float uPower;
-  uniform float uIntensity;
   void main() {
-    vec3 viewDir = normalize(vViewPosition);
-    float facing = max(0.0, dot(viewDir, vNormal));
-    // bodyAlpha: 1 center, 0 silhouette；pow 让中心更稳定饱满
-    float bodyAlpha = pow(facing, uPower);
-    vec3 col = uColor * uIntensity * (0.55 + 0.45 * bodyAlpha);
-    gl_FragColor = vec4(col, bodyAlpha);
+    vec3 viewDirection = normalize(vViewPosition);
+    float facing = max(0.0, dot(viewDirection, vNormal));
+    float rim = pow(1.0 - facing, uPower);
+    float alpha = 0.08 + rim * 0.52;
+    vec3 color = uColor * (0.26 + rim * 1.1);
+    gl_FragColor = vec4(color, alpha);
   }
 `;
 
@@ -96,101 +94,124 @@ export function AINode({
   label,
   color = '#ffffff',
   size = 0.5,
+  kind = "stage",
   hasIndicator = false,
   labelColor = '#ffffff',
-  showRings = true,
   onClick,
   onHoverChange,
+  active = false,
 }: AINodeProps) {
+  const isNarrowViewport = useThree((state) => state.size.width < 768);
   const groupRef = useRef<THREE.Group>(null);
-  const coreRef = useRef<THREE.Mesh>(null);
+  const moduleShellRef = useRef<THREE.Mesh>(null);
+  const innerCoreRef = useRef<THREE.Mesh>(null);
+  const wireframeMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const innerCoreMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const structureRingRef = useRef<THREE.Mesh>(null);
   const innerGlowMatRef = useRef<THREE.SpriteMaterial>(null);
   const outerGlowMatRef = useRef<THREE.SpriteMaterial>(null);
-  const ring1Ref = useRef<THREE.Mesh>(null);
-  const ring2Ref = useRef<THREE.Mesh>(null);
-
+  const onHoverChangeRef = useRef(onHoverChange);
+  const hoverOwnedRef = useRef(false);
   const [hovered, setHovered] = useState(false);
-
-  useEffect(() => {
-    onHoverChange?.(hovered);
-  }, [hovered, onHoverChange]);
 
   const randomSeed = useMemo(
     () => hashSeed(`${label}:${position.join(',')}`),
-    [label, position]
+    [label, position],
   );
   const phase = useMemo(() => seededRandom(randomSeed)() * Math.PI * 2, [randomSeed]);
   const glowTexture = useMemo(() => createSoftGlowTexture(), []);
-
-  // 菲涅尔 uniforms — color 变化时重建
-  const fresnelUniforms = useMemo(
+  const rimUniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(color) },
-      uPower: { value: 1.6 },
-      uIntensity: { value: 0.65 },
+      uPower: { value: 2.1 },
     }),
-    [color]
+    [color],
   );
-
-  const indicatorPos = useMemo<[number, number, number]>(() => {
-    const rand = seededRandom(randomSeed + 17);
-    const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(2 * rand() - 1);
-    const r = 1.02;
+  const indicatorPosition = useMemo<[number, number, number]>(() => {
+    const random = seededRandom(randomSeed + 17);
+    const theta = random() * Math.PI * 2;
+    const phi = Math.acos(2 * random() - 1);
+    const radius = 1.02;
     return [
-      r * Math.sin(phi) * Math.cos(theta),
-      r * Math.sin(phi) * Math.sin(theta),
-      r * Math.cos(phi),
+      radius * Math.sin(phi) * Math.cos(theta),
+      radius * Math.sin(phi) * Math.sin(theta),
+      radius * Math.cos(phi),
     ];
   }, [randomSeed]);
-
   const scaleTarget = useMemo(() => new THREE.Vector3(), []);
+  const labelFontScale =
+    kind === "core" ? CORE_LABEL_FONT_SCALE : STAGE_LABEL_FONT_SCALE;
+  const labelPosition: [number, number, number] =
+    kind === "core"
+      ? [size * 0.45, size * 1.5, 0]
+      : [0, size * 1.65, 0];
 
   useEffect(() => {
-    return () => glowTexture.dispose();
-  }, [glowTexture]);
+    onHoverChangeRef.current = onHoverChange;
+  }, [onHoverChange]);
+  useEffect(() => () => glowTexture.dispose(), [glowTexture]);
+  useEffect(() => () => {
+    document.body.style.cursor = 'auto';
+  }, []);
+  useEffect(() => () => {
+    if (hoverOwnedRef.current) {
+      hoverOwnedRef.current = false;
+      onHoverChangeRef.current?.(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (isNarrowViewport && hoverOwnedRef.current) {
+      setHovered(false);
+      hoverOwnedRef.current = false;
+      onHoverChangeRef.current?.(false);
+      document.body.style.cursor = 'auto';
+    }
+  }, [hovered, isNarrowViewport]);
 
   useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
-
+    const time = state.clock.elapsedTime;
+    const emphasized = active || hovered;
     if (groupRef.current) {
-      groupRef.current.position.y = position[1] + Math.sin(t + phase) * 0.1;
-      const target = hovered ? 1.2 : 1;
+      groupRef.current.position.y = position[1] + Math.sin(time + phase) * 0.04;
+      const target = emphasized ? 1.1 : 1;
       scaleTarget.set(target, target, target);
       groupRef.current.scale.lerp(scaleTarget, 0.1);
     }
-
-    if (coreRef.current) {
-      coreRef.current.rotation.y += delta * 0.2;
+    if (moduleShellRef.current) moduleShellRef.current.rotation.y += delta * 0.12;
+    if (innerCoreRef.current) innerCoreRef.current.rotation.y -= delta * 0.18;
+    if (wireframeMatRef.current) {
+      wireframeMatRef.current.opacity = THREE.MathUtils.lerp(
+        wireframeMatRef.current.opacity,
+        emphasized ? 0.28 : 0.18,
+        0.1,
+      );
     }
-
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.x += delta * 0.3;
-      ring1Ref.current.rotation.y += delta * 0.15;
+    if (innerCoreMatRef.current) {
+      innerCoreMatRef.current.opacity = THREE.MathUtils.lerp(
+        innerCoreMatRef.current.opacity,
+        emphasized ? 0.88 : 0.72,
+        0.1,
+      );
     }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.z += delta * 0.4;
-      ring2Ref.current.rotation.x -= delta * 0.2;
+    if (structureRingRef.current) {
+      structureRingRef.current.rotation.z += delta * 0.12;
     }
-
-    // 内层 sprite 光晕：呼吸 + hover 加强（已调暗）
     if (innerGlowMatRef.current) {
-      const breath = 0.92 + 0.08 * Math.sin(t * 1.8 + phase);
-      const target = (hovered ? 0.55 : 0.38) * breath;
+      const breath = 0.96 + 0.04 * Math.sin(time * 1.4 + phase);
+      const target = (active || hovered ? 0.32 : 0.22) * breath;
       innerGlowMatRef.current.opacity = THREE.MathUtils.lerp(
         innerGlowMatRef.current.opacity,
         target,
-        0.12,
+        0.1,
       );
     }
-    // 外层 sprite 光晕（已调暗）
     if (outerGlowMatRef.current) {
-      const breath = 0.88 + 0.12 * Math.sin(t * 1.2 + phase * 1.3);
-      const target = (hovered ? 0.32 : 0.18) * breath;
+      const breath = 0.95 + 0.05 * Math.sin(time + phase * 1.3);
+      const target = (active || hovered ? 0.16 : 0.08) * breath;
       outerGlowMatRef.current.opacity = THREE.MathUtils.lerp(
         outerGlowMatRef.current.opacity,
         target,
-        0.1,
+        0.08,
       );
     }
   });
@@ -199,29 +220,40 @@ export function AINode({
     <group
       ref={groupRef}
       position={position}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setHovered(true);
-        document.body.style.cursor = 'pointer';
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        if (!isNarrowViewport) {
+          setHovered(true);
+          hoverOwnedRef.current = true;
+          onHoverChangeRef.current?.(true);
+        }
+        if (onClick) {
+          document.body.style.cursor = 'pointer';
+        } else {
+          document.body.style.cursor = 'auto';
+        }
       }}
-      onPointerOut={(e) => {
-        e.stopPropagation();
+      onPointerOut={(event) => {
+        event.stopPropagation();
         setHovered(false);
+        if (hoverOwnedRef.current) {
+          hoverOwnedRef.current = false;
+          onHoverChangeRef.current?.(false);
+        }
         document.body.style.cursor = 'auto';
       }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick?.();
-      }}
+      onClick={onClick ? (event) => {
+        event.stopPropagation();
+        onClick();
+      } : undefined}
     >
       <group scale={size}>
-        {/* === 核心球（菲涅尔着色，silhouette alpha 渐变到 0） === */}
-        <mesh ref={coreRef}>
-          <sphereGeometry args={[1, 48, 48]} />
+        <mesh ref={moduleShellRef}>
+          <icosahedronGeometry args={[1, 1]} />
           <shaderMaterial
-            uniforms={fresnelUniforms}
-            vertexShader={FRESNEL_VERT}
-            fragmentShader={FRESNEL_FRAG}
+            uniforms={rimUniforms}
+            vertexShader={RIM_VERT}
+            fragmentShader={RIM_FRAG}
             transparent
             depthWrite={false}
             blending={THREE.AdditiveBlending}
@@ -229,14 +261,38 @@ export function AINode({
           />
         </mesh>
 
-        {/* === 内层 sprite 软光晕（已调暗） === */}
-        <sprite scale={[2.2, 2.2, 1]} renderOrder={1} raycast={() => null}>
+        <mesh scale={1.06} raycast={() => null}>
+          <icosahedronGeometry args={[1, 1]} />
+          <meshBasicMaterial
+            ref={wireframeMatRef}
+            color={color}
+            transparent
+            opacity={0.18}
+            wireframe
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+
+        <mesh ref={innerCoreRef} scale={0.3} raycast={() => null}>
+          <sphereGeometry args={[1, 16, 16]} />
+          <meshBasicMaterial
+            ref={innerCoreMatRef}
+            color={color}
+            transparent
+            opacity={0.72}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+
+        <sprite scale={[1.65, 1.65, 1]} renderOrder={1} raycast={() => null}>
           <spriteMaterial
             ref={innerGlowMatRef}
             map={glowTexture}
             color={color}
             transparent
-            opacity={0.38}
+            opacity={0.22}
             depthWrite={false}
             depthTest={false}
             blending={THREE.AdditiveBlending}
@@ -244,14 +300,13 @@ export function AINode({
           />
         </sprite>
 
-        {/* === 外层 sprite 软光晕（缩小并禁用 raycast） === */}
-        <sprite scale={[3.5, 3.5, 1]} renderOrder={0} raycast={() => null}>
+        <sprite scale={[2.35, 2.35, 1]} renderOrder={0} raycast={() => null}>
           <spriteMaterial
             ref={outerGlowMatRef}
             map={glowTexture}
             color={color}
             transparent
-            opacity={0.18}
+            opacity={0.08}
             depthWrite={false}
             depthTest={false}
             blending={THREE.AdditiveBlending}
@@ -259,48 +314,51 @@ export function AINode({
           />
         </sprite>
 
-        {/* === 装饰轨道环（仅恒星显示） === */}
-        {showRings && (
-          <>
-            <mesh ref={ring1Ref} rotation={[Math.PI / 3, 0, Math.PI / 4]}>
-              <torusGeometry args={[1.6, 0.012, 8, 64]} />
-              <meshBasicMaterial color={color} transparent opacity={0.45} />
-            </mesh>
-
-            <mesh ref={ring2Ref} rotation={[Math.PI / 6, Math.PI / 3, 0]}>
-              <torusGeometry args={[2, 0.008, 8, 64]} />
-              <meshBasicMaterial color={color} transparent opacity={0.3} />
-            </mesh>
-          </>
-        )}
-
-        {hasIndicator && (
-          <mesh position={indicatorPos}>
-            <sphereGeometry args={[0.12, 16, 16]} />
-            <meshBasicMaterial color="#ffffff" transparent opacity={0.85} />
+        {kind === "core" && (
+          <mesh
+            ref={structureRingRef}
+            rotation={[Math.PI / 2.8, 0, Math.PI / 4]}
+            raycast={() => null}
+          >
+            <torusGeometry args={[1.35, 0.014, 6, 48]} />
+            <meshBasicMaterial
+              color={color}
+              transparent
+              opacity={0.34}
+              depthWrite={false}
+              toneMapped={false}
+            />
           </mesh>
         )}
 
+        {hasIndicator && (
+          <mesh position={indicatorPosition} raycast={() => null}>
+            <sphereGeometry args={[0.1, 12, 12]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0.7} />
+          </mesh>
+        )}
       </group>
 
-      <Billboard
-        position={[0, size * 1.8, 0]}
-        follow
-        lockX={false}
-        lockY={false}
-        lockZ={false}
-      >
-        <Text
-          fontSize={size * 0.4}
-          color={labelColor}
-          outlineWidth={0.012}
-          outlineColor="#000000"
-          anchorX="center"
-          anchorY="middle"
+      {!isNarrowViewport && (
+        <Billboard
+          position={labelPosition}
+          follow
+          lockX={false}
+          lockY={false}
+          lockZ={false}
         >
-          {label}
-        </Text>
-      </Billboard>
+          <Text
+            fontSize={size * labelFontScale}
+            color={labelColor}
+            outlineWidth={0.012}
+            outlineColor="#000000"
+            anchorX="center"
+            anchorY="middle"
+          >
+            {label}
+          </Text>
+        </Billboard>
+      )}
     </group>
   );
 }

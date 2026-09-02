@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const PARTICLE_COUNT = 11000
-// Spherical shell — keeps particles far from the action zone (-25 < z < 15)
-const SHELL_INNER = 30
-const SHELL_OUTER = 110
+const PARTICLE_COUNT = 1600
+// Sparse depth dust stays well behind the research network.
+const SHELL_INNER = 50
+const SHELL_OUTER = 150
 
 const PALETTE: readonly THREE.Color[] = [
-  new THREE.Color('#ffffff'),
-  new THREE.Color('#ffffff'),
-  new THREE.Color('#ffffff'),
-  new THREE.Color('#e8efff'),
-  new THREE.Color('#d8e4ff'),
+  new THREE.Color('#6f89a6'),
+  new THREE.Color('#7893af'),
+  new THREE.Color('#859bb2'),
+  new THREE.Color('#607b98'),
+  new THREE.Color('#93a8bd'),
 ] as const
 
 function seededRandom(seed: number): () => number {
@@ -82,8 +82,7 @@ export function Galaxy() {
       homePositions[i3 + 2] = z
 
       const chosen = PALETTE[Math.floor(rand() * PALETTE.length)]
-      // Brighter floor (0.3) + smaller power (4) so more stars in mid-bright range
-      const sizeFactor = 0.3 + Math.pow(rand(), 4) * 1.4
+      const sizeFactor = 0.18 + Math.pow(rand(), 3) * 0.32
       const cr = chosen.r * sizeFactor
       const cg = chosen.g * sizeFactor
       const cb = chosen.b * sizeFactor
@@ -107,8 +106,7 @@ export function Galaxy() {
     const texture = createSoftPointTexture()
 
     const material = new THREE.PointsMaterial({
-      // Larger size for brighter, more visible starfield
-      size: 0.75,
+      size: 0.3,
       sizeAttenuation: true,
       map: texture,
       alphaMap: texture,
@@ -147,8 +145,7 @@ export function Galaxy() {
       const dz = Math.cos(time * 0.45 + seedsZ[i]) * 0.04
       positions[i3] = homePositions[i3] + dx
       positions[i3 + 2] = homePositions[i3 + 2] + dz
-      // Twinkle: 0.7 ~ 1.0 (less aggressive dimming than before)
-      const twinkle = 0.7 + 0.3 * (0.5 + 0.5 * Math.sin(time * 0.5 + phases[i]))
+      const twinkle = 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(time * 0.35 + phases[i]))
       colors[i3] = baseColors[i3] * twinkle
       colors[i3 + 1] = baseColors[i3 + 1] * twinkle
       colors[i3 + 2] = baseColors[i3 + 2] * twinkle

@@ -5,6 +5,8 @@ __pycache__/
 *.db
 *.sqlite3
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 data/*.db
@@ -14,8 +16,6 @@ reports/*.md
 frontend/dev-server.log
 frontend/.test-build/
 frontend/.test-build-assistant/
+frontend/.test-build-deployment-config/
 .DS_Store
 Thumbs.db
-logs/
-outputs/
-data/cache/

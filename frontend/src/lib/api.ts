@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+import { resolveApiBaseUrl } from "./api-base";
 
 export interface Theme {
   name: string;
@@ -26,23 +26,18 @@ export interface IndexPoint {
 }
 
 export async function fetchThemes(): Promise<Theme[]> {
-  const res = await fetch(`${API_BASE}/themes`);
+  const res = await fetch(`${resolveApiBaseUrl()}/themes`);
   const data = await res.json();
   return data.themes;
 }
 
 export async function fetchRanking(name: string): Promise<{ stocks: Stock[]; total: number }> {
-  const res = await fetch(`${API_BASE}/themes/${name}/ranking`);
+  const res = await fetch(`${resolveApiBaseUrl()}/themes/${name}/ranking`);
   return res.json();
 }
 
 export async function fetchIndex(name: string, days = 60): Promise<{ data: IndexPoint[]; latest_value: number | null; latest_change: number | null }> {
-  const res = await fetch(`${API_BASE}/themes/${name}/index?days=${days}`);
-  return res.json();
-}
-
-export async function refreshTheme(name: string): Promise<{ status: string }> {
-  const res = await fetch(`${API_BASE}/themes/${name}/refresh`, { method: "POST" });
+  const res = await fetch(`${resolveApiBaseUrl()}/themes/${name}/index?days=${days}`);
   return res.json();
 }
 
@@ -71,7 +66,7 @@ export interface Signal {
 }
 
 export async function fetchMarketStatus(): Promise<MarketStatus> {
-  const res = await fetch(`${API_BASE}/market/status`);
+  const res = await fetch(`${resolveApiBaseUrl()}/market/status`);
   return res.json();
 }
 
@@ -86,7 +81,7 @@ export async function fetchSignals(params: {
   if (params.days) qs.set("days", String(params.days));
   if (params.theme) qs.set("theme", params.theme);
   if (params.code) qs.set("code", params.code);
-  const url = `${API_BASE}/signals${qs.toString() ? "?" + qs.toString() : ""}`;
+  const url = `${resolveApiBaseUrl()}/signals${qs.toString() ? "?" + qs.toString() : ""}`;
   const res = await fetch(url);
   return res.json();
 }
@@ -125,7 +120,7 @@ export interface StockDetail {
 }
 
 export async function fetchStockDetail(code: string, days = 60): Promise<StockDetail> {
-  const res = await fetch(`${API_BASE}/stocks/${code}?days=${days}`);
+  const res = await fetch(`${resolveApiBaseUrl()}/stocks/${code}?days=${days}`);
   if (!res.ok) throw new Error(`Stock ${code} not found`);
   return res.json();
 }

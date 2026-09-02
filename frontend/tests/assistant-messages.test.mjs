@@ -7,9 +7,6 @@ const {
   ASSISTANT_SESSION_LABEL,
   fetchAssistantSummary,
   fetchAssistantMessages,
-  generateAssistantMessages,
-  markAssistantMessageRead,
-  runAssistantMessages,
 } = assistantMessages;
 
 test("assistant labels use plain Chinese session and priority text", () => {
@@ -119,115 +116,8 @@ test("fetchAssistantSummary throws on failed request", async () => {
   );
 });
 
-test("generateAssistantMessages posts generation filters", async () => {
-  const calls = [];
-  const fetcher = async (url, init) => {
-    calls.push([url, init?.method]);
-    return {
-      ok: true,
-      json: async () => ({
-        messages: [
-          {
-            date: "2026-06-05",
-            theme: "AI",
-            session: "pre_market",
-            priority: "info",
-            title: "盘前作战纪律",
-            body: "先看大盘。",
-            action: "等条件确认。",
-            reason: "系统生成。",
-            source: "advisor",
-            status: "new",
-          },
-        ],
-        total: 1,
-      }),
-    };
-  };
-
-  const result = await generateAssistantMessages({
-    baseUrl: "http://api.test",
-    fetcher,
-    theme: "AI",
-    session: "pre_market",
-  });
-
-  assert.deepEqual(calls, [
-    ["http://api.test/assistant/generate?theme=AI&session=pre_market", "POST"],
-  ]);
-  assert.equal(result.total, 1);
-  assert.equal(result.messages[0].session, "pre_market");
-});
-
-test("runAssistantMessages posts auto session and push flags", async () => {
-  const calls = [];
-  const fetcher = async (url, init) => {
-    calls.push([url, init?.method]);
-    return {
-      ok: true,
-      json: async () => ({
-        generated: 2,
-        pushed: true,
-        session: "auto",
-        summary: {
-          latest_date: "2026-06-05",
-          theme: "AI",
-          total: 5,
-          unread: 4,
-          critical_unread: 2,
-          by_session: {
-            pre_market: { total: 1, unread: 1, critical_unread: 0 },
-            intraday: { total: 3, unread: 2, critical_unread: 2 },
-            post_market: { total: 1, unread: 1, critical_unread: 0 },
-          },
-        },
-      }),
-    };
-  };
-
-  const result = await runAssistantMessages({
-    baseUrl: "http://api.test",
-    fetcher,
-    theme: "AI",
-    session: "auto",
-    push: true,
-  });
-
-  assert.deepEqual(calls, [
-    ["http://api.test/assistant/run?theme=AI&session=auto&push=true", "POST"],
-  ]);
-  assert.equal(result.generated, 2);
-  assert.equal(result.pushed, true);
-  assert.equal(result.session, "auto");
-  assert.equal(result.summary.unread, 4);
-});
-
-test("runAssistantMessages throws on failed request", async () => {
-  await assert.rejects(
-    runAssistantMessages({
-      baseUrl: "http://api.test",
-      fetcher: async () => ({ ok: false, status: 500, json: async () => ({}) }),
-    }),
-    /Assistant run request failed \(500\)/,
-  );
-});
-
-test("markAssistantMessageRead posts an ack request", async () => {
-  const calls = [];
-  const fetcher = async (url, init) => {
-    calls.push([url, init?.method]);
-    return {
-      ok: true,
-      json: async () => ({ ok: true, id: 42 }),
-    };
-  };
-
-  const result = await markAssistantMessageRead({
-    baseUrl: "http://api.test",
-    fetcher,
-    id: 42,
-  });
-
-  assert.deepEqual(calls, [["http://api.test/assistant/messages/42/read", "POST"]]);
-  assert.deepEqual(result, { ok: true, id: 42 });
+test("public assistant API exports only read helpers", () => {
+  assert.equal(assistantMessages.generateAssistantMessages, undefined);
+  assert.equal(assistantMessages.runAssistantMessages, undefined);
+  assert.equal(assistantMessages.markAssistantMessageRead, undefined);
 });
