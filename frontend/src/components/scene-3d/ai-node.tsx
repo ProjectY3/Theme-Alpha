@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Billboard, Text } from '@react-three/drei';
 import * as THREE from 'three';
+import {
+  shouldStartHeroActivation,
+  type HeroActivationInput,
+} from './hero-interaction';
 
 export type AINodeKind = "core" | "stage";
 
@@ -20,9 +24,11 @@ interface AINodeProps {
   labelColor?: string;
   /** Retained for compatibility with the archived galaxy component. */
   showRings?: boolean;
-  onClick?: () => void;
+  onClick?: (input: HeroActivationInput) => void;
   onHoverChange?: (hovered: boolean) => void;
+  onPressChange?: (pressed: boolean) => void;
   active?: boolean;
+  pressed?: boolean;
 }
 
 function createSoftGlowTexture(): THREE.Texture {
@@ -99,7 +105,9 @@ export function AINode({
   labelColor = '#ffffff',
   onClick,
   onHoverChange,
+  onPressChange,
   active = false,
+  pressed = false,
 }: AINodeProps) {
   const isNarrowViewport = useThree((state) => state.size.width < 768);
   const groupRef = useRef<THREE.Group>(null);
@@ -111,7 +119,9 @@ export function AINode({
   const innerGlowMatRef = useRef<THREE.SpriteMaterial>(null);
   const outerGlowMatRef = useRef<THREE.SpriteMaterial>(null);
   const onHoverChangeRef = useRef(onHoverChange);
+  const onPressChangeRef = useRef(onPressChange);
   const hoverOwnedRef = useRef(false);
+  const pressOwnedRef = useRef(false);
   const [hovered, setHovered] = useState(false);
 
   const randomSeed = useMemo(
@@ -149,6 +159,9 @@ export function AINode({
   useEffect(() => {
     onHoverChangeRef.current = onHoverChange;
   }, [onHoverChange]);
+  useEffect(() => {
+    onPressChangeRef.current = onPressChange;
+  }, [onPressChange]);
   useEffect(() => () => glowTexture.dispose(), [glowTexture]);
   useEffect(() => () => {
     document.body.style.cursor = 'auto';
@@ -157,6 +170,10 @@ export function AINode({
     if (hoverOwnedRef.current) {
       hoverOwnedRef.current = false;
       onHoverChangeRef.current?.(false);
+    }
+    if (pressOwnedRef.current) {
+      pressOwnedRef.current = false;
+      onPressChangeRef.current?.(false);
     }
   }, []);
   useEffect(() => {
@@ -167,29 +184,40 @@ export function AINode({
       document.body.style.cursor = 'auto';
     }
   }, [hovered, isNarrowViewport]);
+  useEffect(() => {
+    if (isNarrowViewport && pressOwnedRef.current) {
+      pressOwnedRef.current = false;
+      onPressChangeRef.current?.(false);
+    }
+  }, [isNarrowViewport]);
 
   useFrame((state, delta) => {
     const time = state.clock.elapsedTime;
-    const emphasized = active || hovered;
+    const emphasized = active || hovered || pressed;
+    const compactTactile = size < 0.9;
+    const hoverScale = compactTactile ? 1.16 : 1.1;
+    const pressedScale = compactTactile ? 1.08 : 1.04;
     if (groupRef.current) {
       groupRef.current.position.y = position[1] + Math.sin(time + phase) * 0.04;
-      const target = emphasized ? 1.1 : 1;
+      const target = pressed ? pressedScale : emphasized ? hoverScale : 1;
       scaleTarget.set(target, target, target);
       groupRef.current.scale.lerp(scaleTarget, 0.1);
     }
     if (moduleShellRef.current) moduleShellRef.current.rotation.y += delta * 0.12;
     if (innerCoreRef.current) innerCoreRef.current.rotation.y -= delta * 0.18;
     if (wireframeMatRef.current) {
+      const wireOpacity = pressed ? (compactTactile ? 0.4 : 0.34) : emphasized ? (compactTactile ? 0.36 : 0.28) : 0.18;
       wireframeMatRef.current.opacity = THREE.MathUtils.lerp(
         wireframeMatRef.current.opacity,
-        emphasized ? 0.28 : 0.18,
+        wireOpacity,
         0.1,
       );
     }
     if (innerCoreMatRef.current) {
+      const coreOpacity = pressed ? (compactTactile ? 0.99 : 0.94) : emphasized ? (compactTactile ? 0.96 : 0.88) : 0.72;
       innerCoreMatRef.current.opacity = THREE.MathUtils.lerp(
         innerCoreMatRef.current.opacity,
-        emphasized ? 0.88 : 0.72,
+        coreOpacity,
         0.1,
       );
     }
@@ -198,7 +226,8 @@ export function AINode({
     }
     if (innerGlowMatRef.current) {
       const breath = 0.96 + 0.04 * Math.sin(time * 1.4 + phase);
-      const target = (active || hovered ? 0.32 : 0.22) * breath;
+      const innerGlowOpacity = pressed ? (compactTactile ? 0.46 : 0.38) : emphasized ? (compactTactile ? 0.42 : 0.32) : 0.22;
+      const target = innerGlowOpacity * breath;
       innerGlowMatRef.current.opacity = THREE.MathUtils.lerp(
         innerGlowMatRef.current.opacity,
         target,
@@ -207,7 +236,8 @@ export function AINode({
     }
     if (outerGlowMatRef.current) {
       const breath = 0.95 + 0.05 * Math.sin(time + phase * 1.3);
-      const target = (active || hovered ? 0.16 : 0.08) * breath;
+      const outerGlowOpacity = pressed ? (compactTactile ? 0.27 : 0.2) : emphasized ? (compactTactile ? 0.23 : 0.16) : 0.08;
+      const target = outerGlowOpacity * breath;
       outerGlowMatRef.current.opacity = THREE.MathUtils.lerp(
         outerGlowMatRef.current.opacity,
         target,
@@ -220,6 +250,34 @@ export function AINode({
     <group
       ref={groupRef}
       position={position}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        if (!isNarrowViewport && shouldStartHeroActivation({
+          kind: "pointer",
+          button: event.button,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          shiftKey: event.shiftKey,
+          altKey: event.altKey,
+        })) {
+          pressOwnedRef.current = true;
+          onPressChangeRef.current?.(true);
+        }
+      }}
+      onPointerUp={(event) => {
+        event.stopPropagation();
+        if (pressOwnedRef.current) {
+          pressOwnedRef.current = false;
+          onPressChangeRef.current?.(false);
+        }
+      }}
+      onPointerCancel={(event) => {
+        event.stopPropagation();
+        if (pressOwnedRef.current) {
+          pressOwnedRef.current = false;
+          onPressChangeRef.current?.(false);
+        }
+      }}
       onPointerOver={(event) => {
         event.stopPropagation();
         if (!isNarrowViewport) {
@@ -235,6 +293,10 @@ export function AINode({
       }}
       onPointerOut={(event) => {
         event.stopPropagation();
+        if (pressOwnedRef.current) {
+          pressOwnedRef.current = false;
+          onPressChangeRef.current?.(false);
+        }
         setHovered(false);
         if (hoverOwnedRef.current) {
           hoverOwnedRef.current = false;
@@ -244,7 +306,14 @@ export function AINode({
       }}
       onClick={onClick ? (event) => {
         event.stopPropagation();
-        onClick();
+        onClick({
+          kind: "pointer",
+          button: event.button,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          shiftKey: event.shiftKey,
+          altKey: event.altKey,
+        });
       } : undefined}
     >
       <group scale={size}>

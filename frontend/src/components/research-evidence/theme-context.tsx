@@ -1,11 +1,11 @@
 import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
 import { projectStrengthComponents, projectThemeContext } from "@/lib/research-evidence/detail-presentation";
-import { projectThemeIndexVisualization, projectThemeStrengthSummary } from "@/lib/research-dashboard/stock-presentation";
+import { projectPresentationAvailability, projectThemeIndexVisualization, projectThemeStrengthSummary } from "@/lib/research-dashboard/stock-presentation";
 
 function ThemeIndexTrend({ context }: { context: NonNullable<EvidenceWorkspace["theme_context"]> }) {
   const trend = projectThemeIndexVisualization(context);
   if (!trend.points.length || trend.min === null || trend.max === null) {
-    return <p data-theme-index-trend className="mt-4 text-sm text-slate-600">Persisted theme-index trend is unavailable.</p>;
+    return <p data-theme-index-trend className="mt-4 text-sm text-slate-600">No theme-index trend is recorded for this snapshot.</p>;
   }
   const coordinates = trend.points.map((point, index) => ({
     ...point,
@@ -14,24 +14,24 @@ function ThemeIndexTrend({ context }: { context: NonNullable<EvidenceWorkspace["
   }));
   return (
     <figure data-theme-index-trend className="mt-4 border-y border-slate-200 py-3">
-      <figcaption className="flex items-baseline justify-between gap-4"><span className="text-sm font-semibold">How has the persisted theme index changed?</span><span data-theme-time-direction className="text-[10px] text-slate-500">Earlier left · later right · current endpoint marked</span></figcaption>
+      <figcaption className="flex items-baseline justify-between gap-4"><span className="text-sm font-semibold">How has the recorded theme index changed?</span><span data-theme-time-direction className="text-[10px] text-slate-500">Earlier left · later right · current endpoint marked</span></figcaption>
       <svg viewBox="0 0 100 88" className="mt-2 h-28 w-full" role="img" aria-labelledby="theme-trend-title theme-trend-description">
         <title id="theme-trend-title">Theme index history</title>
-        <desc id="theme-trend-description">Exact persisted theme-index values from earlier at left to later at right, with the current date marked by a ring.</desc>
+        <desc id="theme-trend-description">Exact recorded theme-index values from earlier at left to later at right, with the current date marked by a ring.</desc>
         <polyline points={coordinates.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" className="text-cyan-700" />
         {coordinates.map((point, index) => <circle key={point.date} cx={point.x} cy={point.y} r={index === trend.currentIndex ? 4 : 2.5} fill={index === trend.currentIndex ? "white" : "currentColor"} stroke="currentColor" strokeWidth={index === trend.currentIndex ? 2 : 0} className="text-cyan-700" />)}
       </svg>
       <div className="mt-1 flex justify-between text-[10px] text-slate-500"><span data-visual-start-date>{trend.points[0]?.date}</span><span data-visual-end-date>{trend.points[trend.points.length - 1]?.date}</span></div>
       <ol className="sr-only" aria-label="Semantic history fallback">
-        {trend.points.map((point, index) => <li key={point.date}>{point.date}: index {point.value}, change {point.change_pct ?? "unavailable"}{index === trend.currentIndex ? ", current" : ""}</li>)}
+        {trend.points.map((point, index) => <li key={point.date}>{point.date}: index {point.value}, change {point.change_pct ?? "not recorded"}{index === trend.currentIndex ? ", current" : ""}</li>)}
       </ol>
     </figure>
   );
 }
 
-export function ThemeContext({ workspace }: { workspace: EvidenceWorkspace }) {
+export function ThemeContext({ workspace, showTrajectory = true }: { workspace: EvidenceWorkspace; showTrajectory?: boolean }) {
   const context = workspace.theme_context;
-  if (!context) return <p className="text-sm text-slate-600">Exact-date theme context is unavailable.</p>;
+  if (!context) return <p className="text-sm text-slate-600">No exact-date theme context is recorded.</p>;
   const view = projectThemeContext(context);
   const strength = projectThemeStrengthSummary(context);
   const components = projectStrengthComponents(context.strength_components);
@@ -41,9 +41,9 @@ export function ThemeContext({ workspace }: { workspace: EvidenceWorkspace }) {
       <div data-theme-primary className="mt-2 border-l-2 border-cyan-700 pl-4">
         <p className="text-[10px] uppercase text-slate-500">Theme index · Strength · Rank</p>
         <p className="mt-1 font-mono text-xl font-semibold">{context.index_availability === "AVAILABLE" ? context.index_value?.toFixed(2) ?? "—" : "—"}<span className="ml-4 text-base">{strength.displayScore?.toFixed(2) ?? "—"}</span><span className="ml-4 text-base">#{context.rank ?? "—"}</span></p>
-        <p className="text-xs text-slate-500">{context.index_availability} · Change {view.indexChangePct === null ? "Unavailable" : `${view.indexChangePct.toFixed(2)}%`} · Strength {strength.status}</p>
+        <p className="text-xs text-slate-500">{projectPresentationAvailability(context.index_availability)} · Change {view.indexChangePct === null ? "Not recorded" : `${view.indexChangePct.toFixed(2)}%`} · Strength {strength.displayScore === null ? "Not recorded" : "Recorded"}</p>
       </div>
-      <ThemeIndexTrend context={context} />
+      {showTrajectory && <ThemeIndexTrend context={context} />}
       <details data-theme-audit className="mt-2">
         <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Strength composition and theme evidence audit</summary>
         <div>

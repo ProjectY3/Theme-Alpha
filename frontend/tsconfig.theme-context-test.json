@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "outDir": ".test-build-theme-context",
+    "rootDir": "src",
+    "target": "ES2022"
+  },
+  "include": ["node_modules/next/types/global.d.ts", "src/lib/theme-context/*.ts", "src/components/homepage-jawad/theme-context-stage.tsx", "src/app/api/theme-context/route.ts"],
+  "exclude": []
+}

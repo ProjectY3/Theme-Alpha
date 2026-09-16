@@ -24,3 +24,21 @@ export function shouldScheduleRequestStateFocus(
 ) {
   return hasOwnedHashTarget || stateTarget !== null;
 }
+
+export function resolveHomepageRequestFocusIntent({
+  hasOwnedHashTarget,
+  stateTarget,
+  retryFocusRequested,
+}: {
+  hasOwnedHashTarget: boolean;
+  stateTarget: string | null;
+  retryFocusRequested: boolean;
+}) {
+  const isInitialSuccess = stateTarget === "research-workspace-heading"
+    && !hasOwnedHashTarget
+    && !retryFocusRequested;
+  return {
+    shouldSchedule: (hasOwnedHashTarget || stateTarget !== null) && !isInitialSuccess,
+    consumeRetryFocus: retryFocusRequested && stateTarget !== null,
+  };
+}

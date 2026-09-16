@@ -1,13 +1,1 @@
-{
-  "theme_name": "AI",
-  "display_name": "AI 示例研究主题",
-  "description": "项目自建的最小示例研究范围，仅用于演示配置结构。",
-  "index_method": "equal_weight",
-  "stocks": [
-    {"code": "300308", "name": "中际旭创", "market": "sz"},
-    {"code": "300502", "name": "新易盛", "market": "sz"},
-    {"code": "002230", "name": "科大讯飞", "market": "sz"},
-    {"code": "688256", "name": "寒武纪", "market": "sh"},
-    {"code": "688111", "name": "金山办公", "market": "sh"}
-  ]
-}
+{"theme_name":"AI","display_name":"SYNTHETIC AI","description":"SYNTHETIC DEMO ONLY; invented membership, not research.","index_method":"SYNTHETIC","stocks":[{"code":"100001","name":"SYNTHETIC A","market":"sz"},{"code":"100002","name":"SYNTHETIC B","market":"sz"},{"code":"100003","name":"SYNTHETIC C","market":"sz"},{"code":"100004","name":"SYNTHETIC D","market":"sz"}]}

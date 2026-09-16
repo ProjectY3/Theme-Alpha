@@ -1,43 +1,149 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
 import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
-import { projectKeyEvents } from "@/lib/research-dashboard/key-events";
+import { projectKeyEventsPresentation } from "@/lib/research-dashboard/key-events";
+import { getWorkspaceCopy, type WorkspaceLocale } from "@/components/research-workspace/workspace-locale";
+import {
+  reconcileKeyEventsReveal,
+  type KeyEventsRevealState,
+} from "./key-events-reveal";
+import {
+  buildKeyEventActionLabel,
+  resolveKeyEventChartTarget,
+  type KeyEventActionMode,
+} from "./key-events-action";
+import styles from "./key-events.module.css";
 
-function formatValue(value: string | number | null, unit: string | null) {
-  const rendered = value ?? "Unavailable";
-  return unit ? `${rendered} ${unit}` : `${rendered}`;
+interface KeyEventsProps {
+  workspace: EvidenceWorkspace;
+  locale: WorkspaceLocale;
+  inspectableDates: readonly string[];
+  onLocateDate: (date: string, mode: KeyEventActionMode) => void;
 }
 
-export function KeyEvents({ workspace }: { workspace: EvidenceWorkspace }) {
-  const events = projectKeyEvents(workspace);
+export function KeyEvents({ workspace, locale, inspectableDates, onLocateDate }: KeyEventsProps) {
+  const events = projectKeyEventsPresentation(workspace, locale);
+  const copy = getWorkspaceCopy(locale).timeline;
+  const root = useRef<HTMLDivElement>(null);
+  const [revealState, setRevealState] = useState<KeyEventsRevealState>("pending");
+
+  useEffect(() => {
+    if (revealState === "final") return;
+    const node = root.current;
+    if (!node) return;
+
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let observer: IntersectionObserver | null = null;
+
+    const reconcile = (input: { reduced: boolean; intersecting: boolean }) => {
+      setRevealState((current) => reconcileKeyEventsReveal(current, input));
+    };
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      reconcile({ reduced: event.matches, intersecting: false });
+    };
+
+    media.addEventListener("change", handleMotionChange);
+    reconcile({ reduced: media.matches, intersecting: false });
+
+    if (!media.matches) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            reconcile({ reduced: false, intersecting: true });
+            observer?.disconnect();
+          }
+        },
+        { threshold: 0.15 },
+      );
+      observer.observe(node);
+    }
+
+    return () => {
+      media.removeEventListener("change", handleMotionChange);
+      observer?.disconnect();
+    };
+  }, [revealState]);
+
   return (
-    <>
-      <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-cyan-800">Qualified persisted evidence</p>
-      <h2 className="mt-1 text-2xl font-semibold tracking-tight">Key Events</h2>
+    <div
+      ref={root}
+      className={styles.timeline}
+      data-key-events
+      data-reveal-state={revealState}
+      data-key-event-count={events.length}
+      data-key-event-density={events.length === 1 ? "sparse" : "standard"}
+      data-data-state={events.length > 0 ? "REAL_PRODUCT_DATA" : workspace.research_state === "INSUFFICIENT" ? "UNAVAILABLE_INSUFFICIENT" : "DATA_CONNECTION_PENDING"}
+    >
+      <h2 className="experience-heading mt-1 text-2xl">{copy.title}</h2>
       {events.length ? (
-        <ol className="mt-4 border-l border-slate-300" aria-label="Qualified key events">
-          {events.map((event) => (
-            <li key={event.id} className="relative py-3 pl-5 before:absolute before:-left-1 before:top-5 before:size-2 before:rounded-full before:bg-cyan-700">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold">{event.title}</p>
-                <p className="font-mono text-xs text-slate-500">{event.date} · {event.kind.replaceAll("_", " ")}</p>
-              </div>
-              <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-                {event.facts.map((fact) => (
-                  <div key={`${event.id}-${fact.label}`} className="flex gap-1">
-                    <dt className="text-slate-500">{fact.label.replaceAll("_", " ")}</dt>
-                    <dd className="font-mono">{formatValue(fact.value, fact.unit)}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-2 text-[11px] text-slate-500">
-                Criterion: <span className="font-mono">{event.criterionRef}</span>
-                {event.sourceRefs.length ? <> · Sources: {event.sourceRefs.join(" · ")}</> : null}
-              </p>
-            </li>
+        <ol className={styles.list} aria-label={copy.title}>
+          {events.map((event, index) => (
+            <KeyEventRow
+              key={event.id}
+              event={event}
+              index={index}
+              researchDate={workspace.research_date}
+              inspectableDates={inspectableDates}
+              onLocateDate={onLocateDate}
+              copy={copy}
+            />
           ))}
         </ol>
       ) : (
-        <p className="mt-3 text-sm text-slate-600">No qualified key events in the current evidence.</p>
+        <p className={styles.empty}>{copy.empty}</p>
       )}
-    </>
+    </div>
+  );
+}
+
+function KeyEventRow({
+  event,
+  index,
+  researchDate,
+  inspectableDates,
+  onLocateDate,
+  copy,
+}: {
+  event: ReturnType<typeof projectKeyEventsPresentation>[number];
+  index: number;
+  researchDate: string;
+  inspectableDates: readonly string[];
+  onLocateDate: (date: string, mode: KeyEventActionMode) => void;
+  copy: ReturnType<typeof getWorkspaceCopy>["timeline"];
+}) {
+  const chartTarget = resolveKeyEventChartTarget(event.date, researchDate, inspectableDates);
+  return (
+    <li
+      className={styles.item}
+      style={{ "--event-index": index } as React.CSSProperties}
+    >
+      <div className={styles.primary}>
+        <div>
+          <p className={styles.title}>{event.title}</p>
+          <p className={styles.meta}>
+            {event.date} · {copy.eventDate}
+          </p>
+        </div>
+        {chartTarget && (
+          <button
+            type="button"
+            className={styles.inspect}
+            data-timeline-action-mode={chartTarget.mode}
+            data-timeline-action-date={chartTarget.date}
+            aria-label={buildKeyEventActionLabel(
+              copy.inspect,
+              event.title,
+              event.date,
+              index + 1,
+              copy.ordinalPrefix,
+              copy.ordinalSuffix,
+            )}
+            onClick={() => onLocateDate(chartTarget.date, chartTarget.mode)}
+          >
+            {copy.inspect}
+          </button>
+        )}
+      </div>
+    </li>
   );
 }

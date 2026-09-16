@@ -26,6 +26,36 @@ export interface ExactPricePoint {
   sourceRefs: string[];
 }
 
+export const PRICE_REVEAL_DURATION_MS = 1100;
+
+export interface PriceRevealFrame {
+  readonly state: "initial" | "revealing" | "final";
+  readonly progress: number;
+  readonly candleCoverLeftPercent: number;
+  readonly activityCoverBottomPercent: number;
+}
+
+export function resolvePriceRevealFrame(
+  progress: number,
+  reducedMotion: boolean,
+): Readonly<PriceRevealFrame> {
+  const safeProgress = Number.isFinite(progress)
+    ? Math.min(1, Math.max(0, progress))
+    : 0;
+  const resolvedProgress = reducedMotion ? 1 : safeProgress;
+  return Object.freeze({
+    state:
+      resolvedProgress === 0
+        ? "initial"
+        : resolvedProgress === 1
+          ? "final"
+          : "revealing",
+    progress: resolvedProgress,
+    candleCoverLeftPercent: resolvedProgress * 100,
+    activityCoverBottomPercent: resolvedProgress * 100,
+  });
+}
+
 export type PriceMarketStructure =
   | {
       state: "unavailable";

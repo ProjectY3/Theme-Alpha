@@ -1,0 +1,65 @@
+.figure {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
+
+.chart {
+  position: relative;
+  width: 100%;
+  height: clamp(15rem, 29vw, 22rem);
+  outline: none;
+}
+
+.chart:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ta-cyan);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  display: grid;
+  min-width: 8rem;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--ta-border);
+  border-radius: var(--ta-radius-control);
+  background: var(--ta-glass-overlay);
+  box-shadow: var(--ta-shadow-spatial);
+  color: var(--ta-ink);
+  font: 0.72rem/1.35 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  pointer-events: none;
+  backdrop-filter: blur(14px);
+}
+
+.tooltip strong {
+  color: var(--ta-cyan);
+  font-weight: 650;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tooltip { background: var(--ta-canvas); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+.caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.45rem;
+  color: var(--ta-ink-muted);
+  font: 0.68rem/1.4 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (max-width: 47.99rem) {
+  .chart {
+    height: 14.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart {
+    clip-path: none !important;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "outDir": ".test-build/hero-interaction",
+    "rootDir": "src/components/scene-3d",
+    "target": "ES2020"
+  },
+  "files": [
+    "src/components/scene-3d/research-network.ts",
+    "src/components/scene-3d/hero-interaction.ts"
+  ],
+  "include": [],
+  "exclude": ["node_modules", ".next"]
+}

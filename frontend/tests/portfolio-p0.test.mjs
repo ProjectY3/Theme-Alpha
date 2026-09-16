@@ -2,24 +2,70 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import * as graphContract from "./jawad-approved-contract.mjs";
 import { fileURLToPath } from "node:url";
+import {
+  assertJawadFocusEvidenceContract,
+  assertJawadAnchorContract,
+  assertJawadHeaderLocaleContract,
+  assertJawadHeroContract,
+  assertJawadMobileContract,
+  assertJawadNoCandidateContract,
+  assertJawadReducedMotionContract,
+  assertJawadRequestContract,
+  assertJawadWorldContract,
+  jawadSources,
+  ownedSection,
+} from "./jawad-approved-contract.mjs";
+
+test('JSX graph owner ignores selector and comment strings around one real owner', () => {
+  assert.equal(typeof graphContract.assertSingleGraphJsxOwner, 'function');
+  graphContract.assertSingleGraphJsxOwner(`
+    const selector = '[data-relationship-graph]';
+    // <section data-relationship-graph />
+    const example = '<section data-relationship-graph />';
+    export const Graph = () => <section data-relationship-graph><span>{selector}</span></section>;
+  `);
+  graphContract.assertSingleGraphJsxOwner('export const Graph = () => <section data-relationship-graph />;');
+});
+
+test('JSX graph owner rejects missing ownership despite selector and comment text', () => {
+  assert.equal(typeof graphContract.assertSingleGraphJsxOwner, 'function');
+  assert.throws(() => graphContract.assertSingleGraphJsxOwner(`
+    const selector = '[data-relationship-graph]';
+    // data-relationship-graph
+    export const Graph = () => <section data-other="data-relationship-graph" />;
+  `), /exactly one JSX graph owner/);
+});
+
+test('JSX graph owner rejects two actual owners rather than accepting token adjustments', () => {
+  assert.equal(typeof graphContract.assertSingleGraphJsxOwner, 'function');
+  assert.throws(() => graphContract.assertSingleGraphJsxOwner(
+    'export const Graph = () => <><section data-relationship-graph /><section data-relationship-graph /></>;'
+  ), /exactly one JSX graph owner/);
+});
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const component = await readFile(
   path.join(frontendRoot, "src", "components", "sections", "assistant-section.tsx"),
   "utf8",
 );
-const hero = await readFile(
+const retiredHeroExists = await readFile(
   path.join(frontendRoot, "src", "components", "scene-3d", "hero-3d.tsx"),
   "utf8",
+).then(() => true, () => false);
+const focusVisual = await readFile(
+  path.join(frontendRoot, "src", "components", "research-dashboard", "research-focus-visualization.tsx"),
+  "utf8",
 );
-const aiNode = await readFile(
-  path.join(frontendRoot, "src", "components", "scene-3d", "ai-node.tsx"),
+const candidates = await readFile(
+  path.join(frontendRoot, "src", "components", "research-dashboard", "current-candidates.tsx"),
   "utf8",
 );
 const page = await readFile(path.join(frontendRoot, "src", "app", "page.tsx"), "utf8");
 const homepage = await readFile(path.join(frontendRoot, "src", "components", "research-dashboard", "homepage-v2.tsx"), "utf8");
 const homepageContract = await readFile(path.join(frontendRoot, "src", "lib", "research-dashboard", "homepage.ts"), "utf8");
+const homepageLocale = await readFile(path.join(frontendRoot, "src", "lib", "research-dashboard", "homepage-locale.ts"), "utf8");
 const layout = await readFile(path.join(frontendRoot, "src", "app", "layout.tsx"), "utf8");
 const nav = await readFile(path.join(frontendRoot, "src", "components", "nav.tsx"), "utf8");
 const controls = await readFile(
@@ -38,14 +84,6 @@ const reducedMotionHook = await readFile(
   path.join(frontendRoot, "src", "hooks", "use-reduced-motion.ts"),
   "utf8",
 ).catch(() => "");
-const starfield = await readFile(
-  path.join(frontendRoot, "src", "components", "scene-3d", "starfield-background.tsx"),
-  "utf8",
-);
-const network = await readFile(
-  path.join(frontendRoot, "src", "components", "scene-3d", "research-network.ts"),
-  "utf8",
-);
 const snapScroll = await readFile(
   path.join(frontendRoot, "src", "components", "sections", "snap-scroll.tsx"),
   "utf8",
@@ -62,25 +100,6 @@ const customCursor = await readFile(
   path.join(frontendRoot, "src", "components", "custom-cursor.tsx"),
   "utf8",
 );
-
-function extractFunctionBlock(source, signature) {
-  const start = source.indexOf(signature);
-  assert.notEqual(start, -1, `missing ${signature}`);
-  const bodyMatch = source.slice(start + signature.length).match(/\)\s*(?::[^\{]+)?\{/);
-  const bodyStart = bodyMatch?.index === undefined
-    ? -1
-    : start + signature.length + bodyMatch.index + bodyMatch[0].length - 1;
-  assert.notEqual(bodyStart, -1, `missing ${signature} body`);
-  let depth = 0;
-  for (let index = bodyStart; index < source.length; index += 1) {
-    if (source[index] === "{") depth += 1;
-    if (source[index] === "}") {
-      depth -= 1;
-      if (depth === 0) return source.slice(start, index + 1);
-    }
-  }
-  assert.fail(`unbalanced ${signature} body`);
-}
 
 test("assistant section represents message failures as an accessible error", () => {
   assert.match(
@@ -133,96 +152,77 @@ test("assistant summary failure does not erase successfully loaded messages", ()
   );
 });
 
-test("homepage presents one clear AI Research System heading", () => {
+test("Stage 1 overview presents one clear Theme Alpha heading and proposition", () => {
   assert.equal((`${layout}\n${page}`.match(/<h1\b/g) ?? []).length, 0);
-  for (const signature of ["function DesktopHeroNarrative", "function MobileHeroNarrative"]) {
-    const presentation = extractFunctionBlock(hero, signature);
-    assert.equal((presentation.match(/<h1\b/g) ?? []).length, 1);
-    assert.match(presentation, /<h1[^>]*>\s*AI Research System\s*<\/h1>/);
-  }
-  assert.doesNotMatch(hero, /<h1[^>]*>\s*AI Research Workflow System\s*<\/h1>/);
-  assert.match(hero, /isDesktop\s*\?[\s\S]*<DesktopHeroNarrative[\s\S]*:[\s\S]*<MobileHeroNarrative/);
-  assert.match(hero, /把多源市场数据转化为可验证、可追溯的研究结论。/);
+  assertJawadHeroContract();
 });
 
 test("root layout mounts navigation, skip link, and the only main landmark", () => {
-  const homepageSource = `${layout}\n${page}\n${hero}`;
-  assert.match(layout, /import \{ Nav \} from "@\/components\/nav"/);
-  assert.match(layout, /href="#main-content"/);
+  const homepageSource = `${layout}\n${page}\n${homepage}`;
+  assert.match(layout, /import \{ HomepageSkipLink, Nav \} from "@\/components\/nav"/);
+  assert.match(nav, /href="#main-content"/);
+  assert.match(layout, /<HomepageSkipLink\s*\/>/);
   assert.match(layout, /<Nav\s*\/>/);
   assert.equal((homepageSource.match(/<main\b/g) ?? []).length, 1);
   assert.match(layout, /<main id="main-content">/);
 });
 
-test("hero shows the approved workflow in order and one evidence link", () => {
-  assert.deepEqual(
-    [...network.matchAll(/stage:\s*"([^"]+)"[\s\S]*?label:\s*"([^"]+)"/g)].map((match) => match.slice(1)),
-    [
-      ["market-data", "Market Data"],
-      ["decision-engine", "AI Research / Decision Engine"],
-      ["evidence", "Evidence"],
-      ["research-output", "Research Output"],
-    ],
-  );
-  for (const signature of ["function DesktopHeroNarrative", "function MobileHeroNarrative"]) {
-    const presentation = extractFunctionBlock(hero, signature);
-    assert.match(presentation, /aria-label="Research workflow"/);
-  }
-  assert.ok((hero.match(/RESEARCH_NETWORK_NODES(?:\.map|\[)/g) ?? []).length >= 2);
-  assert.match(hero, /import Link from "next\/link"/);
-  const cta = extractFunctionBlock(hero, "function EvidenceCta");
-  assert.match(cta, /<Link[\s\S]*?href=\{href\}[\s\S]*?>\s*查看研究证据\s*<\/Link>/);
-  assert.doesNotMatch(cta, /91\/91/);
-  assert.match(hero, /<ProofStrip aria-label=\{proof\.label\} items=\{proof\.items\}/);
-  assert.doesNotMatch(hero, /91\/91 COVERAGE|5\/5 INDEX|>TRACEABLE</);
-  assert.equal((hero.match(/<EvidenceCta href=\{ctaHref\}/g) ?? []).length, 2);
-  assert.match(hero, /buildHeroHomeLinks/);
+test("Stage 1 overview owns configured search and opportunity pulse with zero CTA", () => {
+  assertJawadHeroContract();
+  assertJawadNoCandidateContract();
+  assertJawadRequestContract();
+  const overview = ownedSection(jawadSources().homepage, "research-network").body;
+  assert.equal((overview.match(/<ConfiguredResearchSearch\b/g) ?? []).length, 1);
+  assert.equal((overview.match(/<OpportunityPulse\b/g) ?? []).length, 1);
+  assert.equal((overview.match(/data-primary-research-action|<Link\b|<a\b/g) ?? []).length, 0);
 });
 
-test("metadata and navigation use the approved portfolio positioning", () => {
-  assert.match(layout, /title:\s*"[^"]*AI Opportunity Research System[^"]*"/);
-  assert.match(layout, /description:\s*"[^"]*实验性 AI 研究系统[^"]*"/);
-  assert.doesNotMatch(layout, /选股系统/);
-  for (const label of ["Research System", "Research Evidence", "Methodology"]) assert.match(homepageContract, new RegExp(label));
+test("metadata and localized copy identify one AI Market Research System", () => {
+  assert.match(layout, /title:\s*"[^"]*AI Market Research System[^"]*"/i);
+  assert.match(layout, /description:\s*"[^"]*AI Market Research System[^"]*"/i);
+  assert.match(homepageLocale, /systemLabel:\s*"AI 市场研究系统"/);
+  assert.match(homepageLocale, /systemLabel:\s*"AI Market Research System"/);
+  assert.match(homepageLocale, /proposition:\s*"从市场变化中，找到值得继续研究的机会与风险。"/);
+  assert.match(homepageLocale, /proposition:\s*"(?=[^"]*market change)(?=[^"]*opportunit)(?=[^"]*risk)(?=[^"]*further research)[^"]*"/i);
+  assert.doesNotMatch(`${layout}\n${homepageLocale}`, /AI Research Workflow System|portfolio|选股系统/i);
   assert.match(nav, /buildHeaderHomeLinks/);
 });
 
-test("hero retires stale copy while preserving the existing 3D system", () => {
-  assert.doesNotMatch(hero, /AI Advisor/i);
-  assert.doesNotMatch(hero, /MOCK FEED/i);
-  for (const preserved of ["Canvas", "AINode", "Connections", "CameraRig", "EffectComposer"]) {
-    assert.match(hero, new RegExp(`<${preserved}\\b`));
-  }
-  assert.match(hero, /RESEARCH_NETWORK_NODES\.map/);
-  assert.doesNotMatch(hero, /<ThemeGalaxy\b/);
+test("homepage retires old Hero systems while keeping one unlabelled Jawad sphere anchor", () => {
+  assert.equal(retiredHeroExists, false);
   assert.match(page, /<ResearchSystemClient/);
-  for (const section of ["MarketDailyContext", "ResearchEngineState", "ResearchConditionsSection", "ResearchOutputsSection", "SystemProofSection"]) assert.match(homepage, new RegExp(`<${section}\\b`));
-  assert.doesNotMatch(page, /SnapScroll|ReportSection|AssistantSection|SignalsSection/);
+  assertJawadWorldContract();
 });
 
-test("homepage and hero use full container width without viewport compensation", () => {
-  for (const source of [page, hero]) {
-    assert.doesNotMatch(source, /\bw-screen\b/);
-    assert.doesNotMatch(source, /\bleft-1\/2\b/);
-    assert.doesNotMatch(source, /\b-translate-x-1\/2\b/);
-  }
-  assert.match(homepage, /min-h-screen bg-white/);
-  assert.match(hero, /className="[^"]*min-h-\[720px\][^"]*\bw-full\b[^\"]*md:min-h-\[800px\]/);
+test("homepage stages and discovery keep bounded responsive Jawad composition", () => {
+  assertJawadWorldContract();
+  assertJawadMobileContract();
+  assert.match(jawadSources().styles, /overflow-x:\s*clip/);
 });
 
-test("homepage rejects fullscreen SnapScroll ownership and Hero viewport monopolization", () => {
+test("homepage rejects retired SnapScroll ownership and orders overview happening explore", () => {
   assert.doesNotMatch(page, /SnapScroll|ThemeFadeOut/);
-  assert.doesNotMatch(hero, /\bh-screen\b/);
-  assert.doesNotMatch(hero, /min-h-\[100dvh\]/);
-  assert.match(homepage, /Research date/);
-  assert.match(homepage, /Evidence coverage/);
+  assertJawadWorldContract();
+  assertJawadAnchorContract();
+  const source = jawadSources().homepage;
+  const positions = ["overview", "happening", "explore"].map((stage) => source.indexOf(`data-workspace-stage="${stage}"`));
+  assert.equal(positions.every((position) => position >= 0), true);
+  assert.deepEqual(positions, [...positions].sort((left, right) => left - right));
 });
 
-test("primary navigation contracts instead of hiding horizontal overflow", () => {
+test("primary navigation uses distinct product meanings with a first-class Search destination", () => {
+  assertJawadHeaderLocaleContract();
   assert.doesNotMatch(nav, /overflow-x-auto/);
-  assert.match(homepageContract, /Research System/);
-  assert.match(homepageContract, /Research Evidence/);
-  assert.match(homepageContract, /Methodology/);
+  assert.match(homepageLocale, /currentFocus:\s*"当前焦点"/);
+  assert.match(homepageLocale, /currentFocus:\s*"Current Focus"/);
+  assert.match(homepageLocale, /researchSubjects:\s*"研究对象"/);
+  assert.match(homepageLocale, /researchSubjects:\s*"Research Subjects"/);
+  assert.match(homepageLocale, /researchEvidence:\s*"研究证据"/);
+  assert.match(homepageLocale, /researchEvidence:\s*"Research Evidence"/);
+  assert.match(homepageLocale, /search:\s*"搜索"/);
+  assert.match(homepageLocale, /search:\s*"Search"/);
+  assert.match(homepageContract, /HOME_PRIMARY_SECTION_CONTRACT/);
+  assert.match(nav, /links\.map[\s\S]*href=\{link\.href\}[\s\S]*\{link\.label\}/);
   assert.match(nav, /\bmin-h-11\b/);
   assert.match(nav, /focus-visible:/);
 });
@@ -236,13 +236,12 @@ test("ranking uses real stock detail links instead of row click navigation", () 
   assert.match(ranking, /focus-visible:/);
 });
 
-test("hero keyboard path and mobile overlays remain reachable within safe areas", () => {
+test("canonical focus action and retained mobile overlays remain reachable within safe areas", () => {
   assert.match(
-    hero,
-    /function EvidenceCta[\s\S]*?<Link[\s\S]*?href=\{href\}[\s\S]*?\bmin-h-11\b[\s\S]*?focus-visible:/,
+    candidates,
+    /<Link[\s\S]*?href=\{featured\.href\}[\s\S]*?\bmin-h-11\b[\s\S]*?focus-visible:/,
   );
-  assert.match(hero, /safe-area-inset-top/);
-  assert.match(hero, /safe-area-inset-bottom/);
+  assert.match(candidates, /\[primaryActionAttribute\]:\s*""/);
   assert.match(controls, /safe-area-inset-bottom/);
   assert.match(controls, /max-w-\[calc\(100vw-2rem\)\]/);
   assert.match(controls, /\bmin-h-11\b/);
@@ -250,14 +249,13 @@ test("hero keyboard path and mobile overlays remain reachable within safe areas"
   assert.match(clock, /hidden[^"\r\n]*sm:inline/);
 });
 
-test("mobile canvas keeps the scene while suppressing labels that collide with hero copy", () => {
-  assert.match(aiNode, /useThree\(\(state\) => state\.size\.width < 768\)/);
-  assert.match(aiNode, /\{!isNarrowViewport && \(\s*<Billboard/);
-  assert.match(aiNode, /<Text\b/);
-  assert.match(hero, /<Canvas\b/);
-  assert.match(hero, /RESEARCH_NETWORK_NODES\.map/);
-  assert.doesNotMatch(hero, /<ThemeGalaxy\b/);
-  assert.doesNotMatch(hero, /isNarrowViewport\s*\?\s*reducedMotion/);
+test("mobile Jawad world exposes overview before happening and explore", () => {
+  assertJawadWorldContract();
+  assertJawadMobileContract();
+  const source = jawadSources().homepage;
+  const positions = ["overview", "happening", "explore"].map((stage) => source.indexOf(`data-workspace-stage="${stage}"`));
+  assert.equal(positions.every((position) => position >= 0), true);
+  assert.deepEqual(positions, [...positions].sort((left, right) => left - right));
 });
 
 test("reduced motion hook is SSR-safe and cleans up media-query subscriptions", () => {
@@ -270,17 +268,10 @@ test("reduced motion hook is SSR-safe and cleans up media-query subscriptions", 
   assert.match(reducedMotionHook, /return true/);
 });
 
-test("hero and global starfield skip WebGL while preserving hero copy", () => {
-  assert.match(hero, /useReducedMotion\(\)/);
-  assert.match(hero, /!reducedMotion\s*\?\s*\(/);
-  assert.match(starfield, /useReducedMotion\(\)/);
-  assert.match(starfield, /if \(reducedMotion\)/);
-  assert.match(starfield, /radial-gradient/);
-  for (const source of [hero, starfield]) {
-    assert.match(source, /<Canvas\b/);
-  }
-  assert.match(hero, /<h1[^>]*>\s*AI Research System\s*<\/h1>/);
-  assert.match(hero, /buildHomeSectionHref\(\{ theme, date, section: "evidence-overview" \}\)/);
+test("Theme Explorer and Opportunity Discovery preserve reduced-motion final states", () => {
+  assertJawadFocusEvidenceContract();
+  assertJawadReducedMotionContract();
+  assert.match(jawadSources().scene, /frameloop=\{resolveJawadSceneFrameloop\(reducedMotion, visibilityState\)\}/);
 });
 
 test("snap and fade effects do not register scroll work when motion is reduced", () => {
@@ -315,11 +306,10 @@ test("cursor and live clock avoid listeners, RAF, interval, and animated DOM", (
   assert.match(clock, /animate-ping/);
 });
 
-test("no-preference path retains all existing visual systems", () => {
-  for (const preserved of ["Canvas", "AINode", "Connections", "CameraRig", "EffectComposer"]) {
-    assert.match(hero, new RegExp(`<${preserved}\\b`));
-  }
-  assert.match(hero, /RESEARCH_NETWORK_NODES\.map/);
+test("no-preference path retains unrelated visual systems without restoring Hero ownership", () => {
+  assert.equal(retiredHeroExists, false);
+  assert.match(focusVisual, /data-research-focus-visualization/);
+  assert.doesNotMatch(`${homepage}\n${focusVisual}`, /<Canvas\b|AINode|Connections|CameraRig|EffectComposer|RESEARCH_NETWORK_NODES/);
   assert.match(snapScroll, /addEventListener\(["']scroll["']/);
   assert.match(themeFadeOut, /addEventListener\(["']scroll["']/);
   assert.match(revealSection, /new IntersectionObserver/);

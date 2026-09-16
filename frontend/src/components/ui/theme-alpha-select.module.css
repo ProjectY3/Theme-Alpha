@@ -1,0 +1,17 @@
+.field { display: grid; gap: .3rem; min-width: 0; max-width: 100%; }
+.label { color: var(--ta-ink-muted, #a8b5c4); font-size: .8rem; line-height: 1.4; }
+.trigger { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; min-width: 0; max-width: 100%; padding: .55rem .8rem; border: 1px solid var(--ta-border-active, #60747e); border-radius: .65rem; background: var(--ta-glass-primary, #101b24); color: var(--ta-ink, #edf3f7); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.trigger:hover:not(:disabled), .trigger[data-popup-open] { background: var(--ta-glass-overlay, #182c37); border-color: var(--ta-cyan, #54cbd0); }
+.trigger:focus-visible { outline: 2px solid var(--ta-cyan, #54cbd0); outline-offset: 3px; }
+.trigger:disabled { cursor: not-allowed; opacity: .65; }
+.arrow { flex: none; color: var(--ta-cyan, #54cbd0); }
+/* Above existing stage/nav layers; portal avoids their transformed clipping contexts. */
+.positioner { z-index: 100; max-width: calc(100vw - 24px); }
+.popup { color: var(--ta-ink, #edf3f7); background: rgba(12, 24, 33, .97); border: 1px solid var(--ta-border-active, #60747e); border-radius: .75rem; box-shadow: 0 12px 40px rgba(0, 8, 16, .4), inset 0 1px rgba(220, 240, 250, .08); backdrop-filter: blur(16px); width: max-content; min-width: var(--anchor-width); max-width: min(24rem, var(--available-width), calc(100vw - 24px)); overflow: hidden; }
+.list { padding: .3rem; overflow-y: auto; max-height: min(20rem, var(--available-height)); overscroll-behavior: contain; }
+.option { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: .5rem .7rem; border-radius: .45rem; font-size: .9rem; line-height: 1.45; cursor: pointer; outline: none; }
+.option[data-selected] { color: var(--ta-cyan, #54cbd0); background: rgba(60, 170, 181, .12); }
+.option[data-highlighted] { background: #24424c; outline: 2px solid var(--ta-cyan, #54cbd0); outline-offset: -2px; color: #f1f7fa; }
+.option[data-disabled] { opacity: .5; cursor: not-allowed; }
+.indicator { flex: none; color: var(--ta-cyan, #54cbd0); }
+@media (prefers-reduced-transparency: reduce) { .popup { background: #0c1821; backdrop-filter: none; } }

@@ -1,10 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 
 function lerp(start: number, end: number, factor: number): number {
   return start + (end - start) * factor;
+}
+
+export function RouteAwareCustomCursor() {
+  const pathname = usePathname();
+  if (pathname === "/") return null;
+  return <CustomCursor />;
 }
 
 export function CustomCursor() {

@@ -1,13 +1,17 @@
 import type { InspectionSnapshot } from "@/lib/research-dashboard/inspection";
+import { getWorkspaceCopy, type WorkspaceLocale } from "@/components/research-workspace/workspace-locale";
 
 export function LinkedInspectionPanel({
   snapshot,
   onReturn,
+  locale,
 }: {
   snapshot: InspectionSnapshot;
   onReturn: () => void;
+  locale: WorkspaceLocale;
 }) {
   const historical = snapshot.mode === "HISTORICAL_INSPECTION";
+  const copy = getWorkspaceCopy(locale).priceActivity;
   return (
     <div
       role="status"
@@ -19,10 +23,10 @@ export function LinkedInspectionPanel({
     >
       <div>
         <p className="text-xs font-semibold text-slate-950">
-          {historical ? `Historical Inspection · ${snapshot.date}` : `Current Research Snapshot · ${snapshot.date}`}
+          {historical ? `${copy.historicalInspection} · ${snapshot.date}` : `${copy.currentSnapshot} · ${snapshot.date}`}
         </p>
         <p className="text-xs text-slate-600">
-          {historical ? "Pinned to one exact persisted date." : "Formal research context remains unchanged while previewing price history."}
+          {historical ? copy.pinnedExactDate : copy.formalContext}
         </p>
       </div>
       {historical && (
@@ -31,7 +35,7 @@ export function LinkedInspectionPanel({
           onClick={onReturn}
           className="min-h-11 border border-slate-950 bg-white px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Return to Research Snapshot
+          {copy.returnToSnapshot}
         </button>
       )}
     </div>

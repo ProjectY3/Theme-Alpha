@@ -11,6 +11,7 @@ type ResearchSubjectLinkProps = {
   className?: string;
   ariaLabel?: string;
   resolvedHref?: string | null;
+  onNavigate?: () => void;
 };
 
 export function ResearchSubjectLink({
@@ -22,6 +23,7 @@ export function ResearchSubjectLink({
   className,
   ariaLabel,
   resolvedHref,
+  onNavigate,
 }: ResearchSubjectLinkProps) {
   const subject = projectResearchSubject({ code, name }, { theme, date });
   const href = resolvedHref === undefined ? subject.href : resolvedHref;
@@ -32,6 +34,7 @@ export function ResearchSubjectLink({
       prefetch={false}
       className={className}
       aria-label={ariaLabel}
+      onNavigate={onNavigate}
       onKeyDown={(event) => {
         if (event.key === " ") {
           event.preventDefault();

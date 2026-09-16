@@ -24,12 +24,44 @@ test("primary evidence summary preserves backend order without strength heuristi
   assert.deepEqual(projectPrimaryEvidenceSummary([]),{support:null,constraint:null});
 });
 
-test("legacy ranking route delegates its server redirect to the shared resolver",()=>{
+test("ranking route renders the secondary full-ranking client and keeps legacy stock redirects",()=>{
   const page=read("src/app/themes/[name]/ranking/page.tsx");
   assert.doesNotMatch(page,/^[\s\S]*["']use client["']/);
+  assert.match(page,/import \{ Suspense \} from "react"/);
+  assert.match(page,/FullRankingClient/);
+  assert.match(page,/await params/);
+  assert.match(page,/await searchParams/);
   assert.match(page,/resolveLegacyPageRoute/);
-  assert.match(page,/redirect\(destination\)/);
-  assert.doesNotMatch(page,/<RankingWorkspaceClient\b/);
+  assert.match(page,/if \(stock !== undefined\)[\s\S]*redirect\(/);
+  assert.match(page,/<Suspense[\s\S]*<FullRankingClient theme=\{name\} date=\{date\}/);
+  assert.doesNotMatch(page,/const destination = resolveLegacyPageRoute[\s\S]*redirect\(destination\)/);
+});
+
+test("full-ranking client owns complete data and distinct request states",()=>{
+  const layout=read("src/app/layout.tsx");
+  const page=read("src/app/themes/[name]/ranking/page.tsx");
+  const client=read("src/components/research-dashboard/full-ranking-client.tsx");
+  assert.match(client,/fetchResearchEvidence/);
+  assert.match(client,/reduceEvidenceRequest/);
+  assert.match(client,/beginEvidenceRequest/);
+  assert.match(client,/cancelEvidenceRequest/);
+  assert.match(client,/projectEvidenceOverview/);
+  assert.match(client,/items=\{view\.items\}/);
+  assert.doesNotMatch(client,/rankingPreview/);
+  assert.match(client,/getFullRankingCopy\(locale\)/);
+  assert.match(client,/\{copy\.back\}/);
+  assert.match(client,/\{copy\.heading\}/);
+  assert.match(client,/\{copy\.introBefore\} \{view\.summary\.researchDate\}\{copy\.introAfter\}/);
+  assert.equal((layout.match(/<main\b/g)??[]).length,1);
+  assert.match(layout,/<main id="main-content">/);
+  assert.equal((page.match(/<main\b/g)??[]).length,0);
+  assert.equal((client.match(/<main\b/g)??[]).length,0);
+  assert.equal((page.match(/data-full-ranking-state="suspense"/g)??[]).length,1);
+  for(const state of ["loading","empty","error","data"]){
+    assert.equal((client.match(new RegExp(`data-full-ranking-state="${state}"`,"g"))??[]).length,1);
+  }
+  assert.equal((client.match(/<h1\b/g)??[]).length,4);
+  assert.match(client,/\{copy\.errorTitle\}[\s\S]*\{copy\.requestId\}: \{state\.error\.request_id\}/);
 });
 
 test("ranking selection navigation is owned by row links, not stale render redirects",()=>{
@@ -41,10 +73,11 @@ test("ranking selection navigation is owned by row links, not stale render redir
   assert.doesNotMatch(table,/router\.(?:push|replace)\(/);
 });
 
-test("Homepage overview owns semantic ranking UI without old endpoints",()=>{
-  const files=["src/components/research-dashboard/evidence-overview.tsx","src/components/research-dashboard/evidence-universe-summary.tsx","src/components/research-dashboard/top-subjects.tsx","src/components/research-evidence/ranking-table.tsx"].map(read).join("\n");
+test("Homepage overview links to secondary ranking without mounting dense ranking UI",()=>{
+  const files=["src/components/research-dashboard/evidence-overview.tsx","src/components/research-dashboard/evidence-universe-summary.tsx","src/components/research-evidence/ranking-table.tsx","src/lib/research-dashboard/homepage-locale.ts"].map(read).join("\n");
   assert.match(files,/id="ranking"/); assert.match(files,/id="evidence-overview"/);
-  assert.match(files,/<table\b/); assert.match(files,/Configured Universe Relative Rating/);
+  assert.match(files,/<table\b/); assert.match(files,/copy\.relative/);
+  assert.doesNotMatch(files,/Configured Universe/i);
   assert.match(files,/Stocks/); assert.match(files,/Scores/); assert.match(files,/Indices/);
   assert.doesNotMatch(files,/\b(?:Live|Online)\b/);
   assert.doesNotMatch(files,/fetchRanking|fetchStockDetail|fetchSignals/);
@@ -53,9 +86,14 @@ test("Homepage overview owns semantic ranking UI without old endpoints",()=>{
   assert.doesNotMatch(files,/<main\b/);
   assert.doesNotMatch(files,/id="provenance"/);
   const overview=read("src/components/research-dashboard/evidence-overview.tsx");
-  assert.match(overview,/<RankingDistribution/);
-  assert.match(overview,/<TopSubjects/);
-  assert.match(overview,/<RankingTable/);
+  const candidates=read("src/components/research-dashboard/current-candidates.tsx");
+  assert.doesNotMatch(overview,/RankingDistribution|RankingTable|rankingPreview/);
+  assert.match(overview,/href=\{view\.fullRankingHref\}/);
+  assert.match(overview,/href="#system-proof"/);
+  assert.doesNotMatch(overview,/TopSubjects|top-subjects/);
+  assert.equal((candidates.match(/data-featured-candidate/g)??[]).length,1);
+  assert.equal((candidates.match(/data-supporting-candidates/g)??[]).length,1);
+  assert.match(candidates,/href=\{supporting\.href\}/);
   assert.doesNotMatch(overview,/canvas|selected_company/);
 });
 

@@ -4,6 +4,12 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
+import {
+  resolveDownstreamConnectionIndexes,
+  resolvePropagationIntensity,
+  resolvePropagationProgress,
+  type HeroActivation,
+} from "./hero-interaction";
 import type { ResearchStage } from "./research-network";
 
 export interface ConnectionItem {
@@ -16,9 +22,19 @@ export interface ConnectionItem {
   primary?: boolean;
 }
 
-interface ConnectionsProps {
+interface BaseConnectionsProps {
   connections: ConnectionItem[];
   activeStage?: ResearchStage | null;
+}
+
+interface ConnectionsProps extends BaseConnectionsProps {
+  activation: HeroActivation | null;
+  propagationDurationMs: number;
+}
+
+interface LegacyConnectionsProps extends BaseConnectionsProps {
+  activation?: never;
+  propagationDurationMs?: never;
 }
 
 interface FlowPointLayout {
@@ -28,8 +44,8 @@ interface FlowPointLayout {
 
 const PRIMARY_POINTS_PER_LINE = 4;
 const SECONDARY_POINTS_PER_LINE = 2;
-const BASE_FLOW_SPEED = 0.17;
 const DEFAULT_LINE_COLOR = "#93c5fd";
+const EMPTY_PROPAGATION_EDGES: readonly number[] = [];
 
 function createSoftCircleTexture(): THREE.Texture {
   if (typeof document === "undefined") return new THREE.Texture();
@@ -51,9 +67,24 @@ function createSoftCircleTexture(): THREE.Texture {
   return texture;
 }
 
-export function Connections({ connections, activeStage = null }: ConnectionsProps) {
+export function Connections({
+  connections,
+  activeStage = null,
+  activation = null,
+  propagationDurationMs = 0,
+}: ConnectionsProps | LegacyConnectionsProps) {
   const pointsRef = useRef<THREE.Points>(null);
+  const lastActivationNonceRef = useRef(-1);
+  const propagationStartMsRef = useRef(0);
+  const propagationEdgesRef = useRef<readonly number[]>(EMPTY_PROPAGATION_EDGES);
+  const pointsVisibleRef = useRef(false);
   const pointTexture = useMemo(() => createSoftCircleTexture(), []);
+  const activationEdges = useMemo(
+    () => activation === null
+      ? EMPTY_PROPAGATION_EDGES
+      : resolveDownstreamConnectionIndexes(activation.stage),
+    [activation],
+  );
   const flowLayout = useMemo<FlowPointLayout[]>(
     () =>
       connections.flatMap((connection, connectionIndex) => {
@@ -77,7 +108,7 @@ export function Connections({ connections, activeStage = null }: ConnectionsProp
       positions[pointIndex * 3 + 1] = connection.from[1];
       positions[pointIndex * 3 + 2] = connection.from[2];
     });
-    const colors = new Float32Array(flowLayout.length * 3).fill(1);
+    const colors = new Float32Array(flowLayout.length * 3);
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return geometry;
@@ -106,17 +137,58 @@ export function Connections({ connections, activeStage = null }: ConnectionsProp
   useFrame((state) => {
     const points = pointsRef.current;
     if (!points) return;
+    const hasNewActivation =
+      activation !== null && activation.nonce !== lastActivationNonceRef.current;
+    if (!hasNewActivation && !pointsVisibleRef.current) return;
     const positionAttribute = points.geometry.getAttribute("position") as THREE.BufferAttribute;
     const colorAttribute = points.geometry.getAttribute("color") as THREE.BufferAttribute;
     const positions = positionAttribute.array as Float32Array;
     const colors = colorAttribute.array as Float32Array;
-    const time = state.clock.getElapsedTime();
 
-    flowLayout.forEach((point, pointIndex) => {
+    if (activation === null && pointsVisibleRef.current) {
+      colors.fill(0);
+      colorAttribute.needsUpdate = true;
+      pointsVisibleRef.current = false;
+      return;
+    }
+    if (hasNewActivation && activation !== null) {
+      lastActivationNonceRef.current = activation.nonce;
+      propagationStartMsRef.current = state.clock.elapsedTime * 1000;
+      propagationEdgesRef.current = activationEdges;
+      colors.fill(0);
+      colorAttribute.needsUpdate = true;
+      pointsVisibleRef.current = activationEdges.length > 0 && propagationDurationMs > 0;
+      if (!pointsVisibleRef.current) return;
+    }
+    if (!pointsVisibleRef.current) return;
+
+    const elapsedMs = state.clock.elapsedTime * 1000 - propagationStartMsRef.current;
+    if (elapsedMs >= propagationDurationMs) {
+      colors.fill(0);
+      colorAttribute.needsUpdate = true;
+      pointsVisibleRef.current = false;
+      return;
+    }
+
+    for (let pointIndex = 0; pointIndex < flowLayout.length; pointIndex += 1) {
+      const point = flowLayout[pointIndex];
+      const edgeOrder = propagationEdgesRef.current.indexOf(point.connectionIndex);
+      if (edgeOrder < 0) continue;
       const connection = connections[point.connectionIndex];
-      const intensity = Math.max(0, Math.min(1, connection.intensity ?? 0.3));
-      const speed = 0.75 + intensity * 0.5;
-      const progress = (time * BASE_FLOW_SPEED * speed + point.phase) % 1;
+      const progress = resolvePropagationProgress(
+        edgeOrder,
+        propagationEdgesRef.current.length,
+        elapsedMs,
+        propagationDurationMs,
+        point.phase,
+      );
+      const brightness = resolvePropagationIntensity(
+        edgeOrder,
+        propagationEdgesRef.current.length,
+        elapsedMs,
+        propagationDurationMs,
+        point.phase,
+      );
       const baseIndex = pointIndex * 3;
       positions[baseIndex] =
         connection.from[0] + (connection.to[0] - connection.from[0]) * progress;
@@ -124,16 +196,10 @@ export function Connections({ connections, activeStage = null }: ConnectionsProp
         connection.from[1] + (connection.to[1] - connection.from[1]) * progress;
       positions[baseIndex + 2] =
         connection.from[2] + (connection.to[2] - connection.from[2]) * progress;
-      const hasStages = connection.fromStage !== undefined && connection.toStage !== undefined;
-      const adjacent =
-        activeStage === null ||
-        (hasStages &&
-          (connection.fromStage === activeStage || connection.toStage === activeStage));
-      const brightness = adjacent ? 1 : 0.35;
       colors[baseIndex] = brightness;
       colors[baseIndex + 1] = brightness;
       colors[baseIndex + 2] = brightness;
-    });
+    }
     positionAttribute.needsUpdate = true;
     colorAttribute.needsUpdate = true;
   });

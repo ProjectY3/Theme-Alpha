@@ -1,21 +1,62 @@
-import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
-import { projectEvidenceOverview } from "@/lib/research-dashboard/home-presentation";
-import { RankingDistribution } from "@/components/research-evidence/ranking-distribution";
-import { RankingTable } from "@/components/research-evidence/ranking-table";
-import { EvidenceUniverseSummary } from "./evidence-universe-summary";
-import { TopSubjects } from "./top-subjects";
+import Link from "next/link";
 
-export function EvidenceOverview({ workspace, theme }: { workspace: EvidenceWorkspace; theme: string }) {
-  const view = projectEvidenceOverview(workspace, theme);
+import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
+import {
+  projectEvidenceOverview,
+  projectHomepageCandidates,
+} from "@/lib/research-dashboard/home-presentation";
+import type { HomepageCopy, HomepageLocale } from "@/lib/research-dashboard/homepage";
+
+export function EvidenceOverview({
+  workspace,
+  theme,
+  copy,
+  locale,
+}: {
+  workspace: EvidenceWorkspace;
+  theme: string;
+  copy: HomepageCopy;
+  locale: HomepageLocale;
+}) {
+  const view = projectEvidenceOverview(workspace, theme, locale);
+  const featured = projectHomepageCandidates(workspace, theme, locale).featured;
+
   return (
-    <section id="evidence-overview" tabIndex={-1} className="scroll-mt-20 bg-white px-4 py-10 text-slate-950 sm:px-6 lg:px-10">
+    <section
+      id="evidence-overview"
+      tabIndex={-1}
+      className="header-destination-target research-continuity-section evidence-entry-section experience-page"
+    >
       <div className="mx-auto max-w-7xl">
-        <EvidenceUniverseSummary summary={view.summary} />
-        <div className="mt-5">
-          <RankingDistribution items={view.items} selectedCode={null} />
-        </div>
-        <TopSubjects subjects={view.topSubjects} theme={theme} date={workspace.research_date} />
-        <RankingTable items={view.items} total={view.total} theme={theme} date={workspace.research_date} focusedCode={null} />
+        <h2 className="experience-heading text-xl">{copy.evidence.secondaryTitle}</h2>
+        <ul role="list" data-verification-destination-rail className="research-destination-rail research-destination-rail--secondary">
+          {featured?.href ? (
+            <li>
+              <Link
+                href={featured.href}
+                className="inline-flex min-h-11 items-center py-3 text-sm font-semibold text-[var(--experience-accent-strong)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--experience-accent-strong)]"
+              >
+                {copy.evidence.continueVerification}
+              </Link>
+            </li>
+          ) : null}
+          <li>
+            <Link
+              href={view.fullRankingHref}
+              className="inline-flex min-h-11 items-center py-3 text-sm font-semibold text-[var(--experience-accent-strong)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--experience-accent-strong)]"
+            >
+              {copy.evidence.viewFullRanking}
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="#system-proof"
+              className="inline-flex min-h-11 items-center py-3 text-sm font-semibold text-[var(--experience-accent-strong)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--experience-accent-strong)]"
+            >
+              {copy.evidence.methodology}
+            </Link>
+          </li>
+        </ul>
       </div>
     </section>
   );

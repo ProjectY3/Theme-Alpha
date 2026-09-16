@@ -1,0 +1,23 @@
+{
+  "schema_version": "byod.v1",
+  "dataset_id": "synthetic-schema-example",
+  "source_id": "invented-for-schema-tests",
+  "source_name": "SYNTHETIC invented schema example",
+  "source_kind": "SYNTHETIC",
+  "local_use_attested": false,
+  "redistribution": "NOT_AUTHORIZED",
+  "as_of": "2026-01-03",
+  "updated_at": "2026-01-03T12:00:00+00:00",
+  "source_updated_at": null,
+  "adjustment": "RAW",
+  "adjustment_vintage": "2026-01-03T12:00:00+00:00",
+  "price_currency": "CNY",
+  "volume_unit": "SHARES",
+  "amount_unit": "CNY",
+  "turnover_unit": "PERCENT",
+  "entities": [
+    {"code": "DEMO_A", "name": "Invented instrument A", "kind": "STOCK"},
+    {"code": "DEMO_B", "name": "Invented instrument B", "kind": "STOCK"},
+    {"code": "DEMO_THEME", "name": "Invented research index", "kind": "RESEARCH_THEME"}
+  ]
+}

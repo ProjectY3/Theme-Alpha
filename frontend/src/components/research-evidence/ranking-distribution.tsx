@@ -7,26 +7,53 @@ import {
   projectRankingDistribution,
   rankingMarkDescription,
 } from "@/lib/research-evidence/ranking-distribution";
+import { getHomepageCopy, type HomepageLocale } from "@/lib/research-dashboard/homepage";
 
 type DistributionProps = {
   items: Array<RankingItem & { href: string | null }>;
   selectedCode: string | null;
+  mode?: "full" | "preview";
+  total?: number;
+  locale?: HomepageLocale;
 };
 
-export function RankingDistribution({ items, selectedCode }: DistributionProps) {
+export function RankingDistribution({ items, selectedCode, mode = "full", total, locale = "en" }: DistributionProps) {
   const refs = useRef<Array<HTMLAnchorElement | null>>([]);
   const position = useRef<HTMLParagraphElement | null>(null);
   const view = projectRankingDistribution(items, selectedCode);
   const interactiveMarks = view.marks.filter((mark) => mark.href !== null);
+  const isPreview = mode === "preview";
+  const localizedCopy = getHomepageCopy(locale).ranking;
+  const denominator = isPreview ? total ?? view.marks.length : view.marks.length;
+  const copy = isPreview ? {
+    sectionLabel: localizedCopy.previewSection,
+    heading: localizedCopy.previewHeading,
+    supportingText: localizedCopy.previewSupporting,
+    emptyHeading: localizedCopy.previewEmpty,
+    emptyCount: `0 ${localizedCopy.previewSubjects}`,
+    tableDescription: localizedCopy.previewTable,
+    listLabel: localizedCopy.previewSubjects,
+  } : {
+    sectionLabel: localizedCopy.fullSection,
+    heading: localizedCopy.fullHeading,
+    supportingText: localizedCopy.fullSupporting,
+    emptyHeading: localizedCopy.fullEmpty,
+    emptyCount: localizedCopy.fullEmptyCount,
+    tableDescription: localizedCopy.fullTable,
+    listLabel: localizedCopy.fullSubjects,
+  };
+  const layoutClass = isPreview
+    ? "mt-1 grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1 sm:mt-2"
+    : "mt-1 grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-x-0 max-lg:flex max-lg:flex-wrap sm:mt-2 sm:grid-cols-[repeat(26,minmax(0,1fr))] sm:gap-x-1 lg:grid-cols-[repeat(91,minmax(0,1fr))]";
 
   if (!view.marks.length) {
     return (
       <section
-        aria-label="Persisted ranking distribution"
+        aria-label={copy.sectionLabel}
         className="border-y border-slate-300 bg-white px-3 py-3"
       >
-        <h2 className="text-sm font-semibold">Ranking distribution unavailable</h2>
-        <p className="mt-1 text-xs text-slate-500">0 persisted subjects</p>
+        <h2 className="text-sm font-semibold">{copy.emptyHeading}</h2>
+        <p className="mt-1 text-xs text-slate-500">{copy.emptyCount}</p>
       </section>
     );
   }
@@ -47,7 +74,7 @@ export function RankingDistribution({ items, selectedCode }: DistributionProps) 
       if (next) {
         next.tabIndex = 0;
         next.focus();
-        if (position.current) position.current.textContent = "#" + interactiveMarks[nextIndex].rank + " / " + view.marks.length;
+        if (position.current) position.current.textContent = "#" + interactiveMarks[nextIndex].rank + " / " + denominator;
       }
       return;
     }
@@ -59,32 +86,34 @@ export function RankingDistribution({ items, selectedCode }: DistributionProps) 
 
   return (
     <section
-      aria-label="Persisted ranking distribution"
+      aria-label={copy.sectionLabel}
       className="border-y border-slate-300 bg-white px-3 py-2"
     >
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Configured-universe position</h2>
-          <p className="hidden text-[10px] text-slate-500 sm:block">All persisted exact-date subjects</p>
+          <h2 className="text-sm font-semibold">{copy.heading}</h2>
+          <p className="hidden text-[10px] text-slate-500 sm:block">{copy.supportingText}</p>
         </div>
         <p ref={position} className="font-mono text-sm font-semibold" aria-live="polite">
-          #{view.selected?.rank ?? view.marks[0].rank} / {view.marks.length}
+          #{view.selected?.rank ?? view.marks[0].rank} / {denominator}
         </p>
       </div>
       <span className="sr-only">
-        The semantic ranking table below contains the same persisted subjects.
+        {copy.tableDescription}
       </span>
       <ol
-        aria-label="All persisted ranking subjects"
-        className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-x-0 max-lg:flex max-lg:flex-wrap sm:mt-2 sm:grid-cols-[repeat(26,minmax(0,1fr))] sm:gap-x-1 lg:grid-cols-[repeat(91,minmax(0,1fr))]"
+        aria-label={copy.listLabel}
+        className={layoutClass}
       >
         {view.marks.map((mark) => {
-          const description = rankingMarkDescription(mark, view.marks.length);
+          const description = locale === "en"
+            ? rankingMarkDescription(mark, denominator)
+            : `${mark.name} ${mark.code}，${localizedCopy.rank} ${mark.rank}/${denominator}，${localizedCopy.score} ${mark.score.toFixed(3)}`;
           if (!mark.href) {
             return (
               <li
                 key={mark.code}
-                aria-label={`${description}; detail unavailable`}
+                aria-label={`${description}; ${localizedCopy.detailUnavailable}`}
                 className="flex min-h-11 min-w-0 items-center justify-center max-lg:w-11"
               >
                 <span aria-hidden="true" data-ranking-mark-shape className="block h-3 w-full min-w-1 border border-slate-400 bg-slate-300" />
@@ -105,7 +134,7 @@ export function RankingDistribution({ items, selectedCode }: DistributionProps) 
                 title={description}
                 onKeyDown={(event) => handleKey(event, interactiveIndex)}
                 onFocus={() => {
-                  if (position.current) position.current.textContent = "#" + mark.rank + " / " + view.marks.length;
+                  if (position.current) position.current.textContent = "#" + mark.rank + " / " + denominator;
                 }}
                 className="flex min-h-11 min-w-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2"
               >

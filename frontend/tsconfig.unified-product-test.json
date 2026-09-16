@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "outDir": ".test-build/unified-product",
+    "rootDir": "src",
+    "target": "ES2020"
+  },
+  "files": [
+    "next-env.d.ts",
+    "src/lib/research-dashboard/data-capabilities.ts",
+    "src/lib/research-dashboard/homepage-locale.ts",
+    "src/lib/research-dashboard/opportunity-pulse.ts",
+    "src/lib/research-dashboard/relationship-graph.ts",
+    "src/lib/research-dashboard/unified-home-presentation.ts",
+    "src/lib/research-dashboard/workspace-presentation.ts",
+    "src/components/homepage-jawad/opportunity-pulse.tsx"
+  ],
+  "include": [],
+  "exclude": ["node_modules", ".next"]
+}

@@ -1,182 +1,112 @@
-# Theme Alpha — AI Opportunity Research System
+# Theme Alpha
 
-Theme Alpha is an experimental research product for organizing market data,
-theme context, stock-level evidence, and follow-up questions into a coherent
-research workflow. It is designed to help a user decide **what deserves closer
-research and why**; it does not make investment decisions for the user.
+**AI Research System for market themes and stock relationships**
 
-## Current public checkpoint
+Theme Alpha turns a bounded research dataset into a connected visual workflow:
 
-This repository is a source-code checkpoint of the current Theme Alpha V2
-application. It includes the Python research pipeline and API, a Next.js
-research interface, deterministic scoring/evidence logic, and tests. It does
-not include the private research database or captured market-data payloads.
+**NOW → WHY → RELATIONSHIP → STOCK WORKSPACE**
 
-**DATA NOT INCLUDED.** A fresh local database starts empty. The interface will
-show its supported empty states until you populate your own legally obtained
-data.
+Start with the current sample, inspect theme context, explore relationships, then
+open a stock workspace to understand the evidence behind its behavior.
 
-## Public checkpoint preview
+## What the product demonstrates
 
-These captures were produced from this exact public snapshot while connected
-to an empty local SQLite database. They show the top-of-page desktop and mobile
-compositions in the documented empty-data mode.
+- Theme context and theme switching with explicit dates and sample coverage.
+- An interactive relationship graph with explainable factor contributions.
+- Stock OHLCV, Position, Activity and Relative Strength views.
+- A shared interpretation layer: readable judgments, supporting facts and expandable methodology.
+- English/Chinese navigation and responsive desktop/mobile layouts.
 
-![Theme Alpha public checkpoint on desktop](docs/screenshots/homepage-empty-data-desktop.png)
+## Current screenshots
 
-![Theme Alpha public checkpoint on mobile](docs/screenshots/homepage-empty-data-mobile.png)
+All screenshots show the included **synthetic example**, not actual securities or market observations.
 
-## What the checkpoint can do
+| NOW | WHY |
+| --- | --- |
+| ![Homepage Stage 1 — synthetic example](docs/screenshots/stage-1.jpg) | ![Theme Context Stage 2 — synthetic example](docs/screenshots/stage-2.jpg) |
 
-- Read an explicitly configured SQLite research database.
-- Build a small configured theme index and deterministic research scores from
-  OHLCV data supplied by the operator.
-- Serve theme, market, stock, report, assistant, and research-evidence routes
-  through FastAPI.
-- Present the research overview, stock-detail workspace, interactive price and
-  activity chart, evidence breakdowns, and methodology disclosures in Next.js.
-- Keep write routes behind a server-side administrator token.
-- Generate local research reports and notifications when an operator explicitly
-  opts in and supplies their own delivery configuration.
-
-The bundled `themes/AI/` files are a five-company, project-authored example of
-the configuration schema. They are not a market-coverage claim.
+| RELATIONSHIP | STOCK WORKSPACE |
+| --- | --- |
+| ![Relationship Graph Stage 3 — synthetic example](docs/screenshots/stage-3.jpg) | ![Stock Workspace — synthetic example](docs/screenshots/stock-workspace.jpg) |
 
 ## Architecture
 
-```text
-themes/ + config/          example research configuration
-data/                      optional operator-supplied market-data ingestion
-scoring/ + engines/        deterministic calculations and research outputs
-database/                  SQLite schema and query layer
-api/                       FastAPI read surface and protected write routes
-frontend/                  Next.js 16 / React 19 research interface
-tests/                     backend contracts and regression tests
-```
+`frontend/` contains the Next.js/React interface, read-only gateways, typed contracts
+and shared presentation logic. `data/byod/` contains normalization, stock metrics,
+relative-strength and relationship calculations. `data/theme_context/` contains
+bounded, date-aware context publication and validation.
 
-## Prerequisites
+`demo/` authors deterministic synthetic inputs and runs those existing calculators.
+A loopback-only example server feeds the normal validated frontend gateway;
+Theme Context uses the normal published-file reader. No browser response interception
+or private database is needed. Legacy acquisition/production orchestration is not
+part of this runnable example.
 
-- Python 3.11 or newer (this public snapshot was verified with Python 3.11)
-- Node.js 20.9 or newer
-- npm
+## Run the synthetic example locally
 
-The current Python package layout expects the clone directory to be named
-`theme_alpha`, and Python commands must be run from its parent directory.
+Prerequisites: Node.js 22 or later, npm, Python 3.11 or later. Dependency installation
+requires network access; the example itself does not call a market-data provider.
 
-## Install
-
-```bash
-git clone https://github.com/ProjectY3/Theme-Alpha.git theme_alpha
-cd theme_alpha
-python -m venv .venv
-```
-
-Activate the virtual environment for your shell, then install dependencies:
-
-```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+```sh
 cd frontend
 npm ci
+cd ..
+node demo/run.mjs --build
+python -B demo/generate.py
+cd frontend
+npm run demo
 ```
 
-## Configure and run the API
+Open [the example](http://127.0.0.1:3100/?theme=AI&lang=en).
+Choose a theme, continue through the homepage stages and select an invented stock.
+The build and launcher enable the provider route explicitly, set only the local synthetic
+server/context paths, and clear inherited data-mode settings. Use a fresh public
+checkout without frontend `.env` files; the helper refuses those files. Stop with Ctrl+C.
 
-The service intentionally does not auto-load a committed `.env`. Create an
-empty SQLite file, then export the four variables shown in `.env.example` in
-your shell. Use an absolute database path and replace the example administrator
-token with a random printable ASCII value of at least 32 characters.
+Generated files stay in ignored `.demo/`; the generator refuses to overwrite an
+existing example directory. This is a fixed historical sample, not an update service.
+Do not configure private data paths for this example. The Python data modules are
+also included for source inspection; the demo uses only standard-library Python.
 
-Run the following from the directory that contains the `theme_alpha` clone:
+## Checks
 
-```bash
-python -c "from pathlib import Path; Path('theme_alpha/data/local.db').touch()"
-python -m uvicorn theme_alpha.api.app:app --host 127.0.0.1 --port 8000
-```
+From `frontend/`:
 
-Example POSIX shell variables:
-
-```bash
-export THEME_ALPHA_DB_PATH="$(pwd)/theme_alpha/data/local.db"
-export THEME_ALPHA_CORS_ORIGINS="http://localhost:3000"
-export THEME_ALPHA_ENV="development"
-export THEME_ALPHA_ADMIN_TOKEN="replace-this-example-with-random-token"
-```
-
-PowerShell uses the equivalent `$env:NAME = "value"` syntax. Set the variables
-before starting Uvicorn. In development, API documentation is available at
-`http://127.0.0.1:8000/docs`.
-
-## Configure and run the frontend
-
-In a second shell:
-
-```bash
-cd theme_alpha/frontend
-cp .env.example .env.local
-npm run dev
-```
-
-On PowerShell, use `Copy-Item .env.example .env.local`. Then open
-`http://localhost:3000`.
-
-`NEXT_PUBLIC_API_URL` is required at build time. The committed example points
-to the local API and contains no credential.
-
-## Run checks
-
-From the clone's parent directory:
-
-```bash
-python -m unittest discover -s theme_alpha/tests -v
-python -m compileall -q theme_alpha
-```
-
-From `theme_alpha/frontend`:
-
-```bash
-npm test
+```sh
 npm run lint
-npm run build
+npx tsc --noEmit
 npm audit
+npx tsc -p tsconfig.unified-product-test.json
+node --test tests/c-end-user-layer.test.mjs tests/c-end-disclosure.test.mjs tests/theme-view.test.mjs tests/stock-interpretation.test.mjs tests/metric-interpretation.test.mjs tests/c-end-stage1-navigation.test.mjs tests/homepage-global-locale.test.mjs tests/provider-factor-dock.test.mjs
+node --test tests/theme-context.test.mjs tests/packaging-portability.test.mjs
 ```
 
-## Experimental boundaries
+Run the build before the standalone type check so Next.js generates route types.
+Additional historical regression tests are provided for inspection; the commands
+above are the scoped checks for this public snapshot.
 
-This checkpoint is research software, not a production trading system. It does
-not claim or include:
+## Data boundary and limitations
 
-- fund-flow or capital-flow data;
-- integrated news or sentiment coverage;
-- a whole-market real-time scanner;
-- historically validated directional prediction, target prices, or buy/sell
-  recommendations;
-- investment advice;
-- a Relationship Graph feature.
+The included identities, prices, volumes, calendars and classifications are
+**invented synthetic examples**. Prototype quality labels remain intact. Missing
+business evidence and news stay missing. Synthetic numeric relationships illustrate
+the implementation; they are not real research conclusions.
 
-Network data adapters are experimental and may be affected by provider terms,
-rate limits, schema changes, regional access, and licensing. Operators are
-responsible for choosing lawful data sources and complying with their terms.
+Numeric calculations are visible, but production strength judgments intentionally
+remain “Unavailable or insufficient” for prototype inputs or unverified comparisons.
+This includes stock/relationship interpretations and the Theme Context summary;
+the example does not provide a verified benchmark companion. This is a safety boundary,
+not a claim that synthetic values are real market evidence.
 
-## Project note
+This snapshot does **not** provide or claim full-market realtime scanning, realtime
+intraday prices, fund flow, live news/sentiment, a complete business/supply-chain
+graph, investment advice or trading execution. No private market database, provider
+cache, credentials, research evidence or internal reports are included. No commercial
+data-redistribution rights are guaranteed.
 
-Theme Alpha was independently initiated and product-led by Yangyu Yun. The work
-covered product definition, system architecture, workflow and feature design,
-task decomposition, and acceptance review. Implementation was carried out with
-Codex and Claude Code. Yangyu Yun does not present this work as that of a
-traditional full-stack engineer.
+## Disclaimer and licenses
 
-## Security, data, and delivery
-
-- No private SQLite database, API token, webhook, or captured market dataset is
-  included.
-- Browser code must never receive `THEME_ALPHA_ADMIN_TOKEN`.
-- Notification-capable APIs and command-line flows default to delivery off;
-  delivery requires explicit operator opt-in and configuration.
-- Treat any locally generated database and reports as private working data.
-
-## License
-
-Original Theme Alpha code is **All Rights Reserved**; see `LICENSE`.
-Third-party components and dependencies retain their own licenses; see
-`THIRD_PARTY_NOTICES.md` and package metadata.
+For portfolio review, education and research-system evaluation only. Outputs are
+descriptive, incomplete and not recommendations to buy or sell. Review [LICENSE](LICENSE)
+and [third-party notices](THIRD_PARTY_NOTICES.md); dependency licenses and data rights
+are separate from the project license.

@@ -252,6 +252,7 @@ export function projectInspectionChartState(
   points: ReadonlyArray<ExactPricePoint>,
   selectedDate: string,
   previewDate: string | null,
+  pinnedMarkerLabel = "Pinned",
 ): InspectionChartState {
   const pinnedPoint = points.find((point) => point.date === selectedDate) ?? null;
   const previewPoint = previewDate === null || previewDate === pinnedPoint?.date
@@ -268,7 +269,7 @@ export function projectInspectionChartState(
           position: "belowBar",
           shape: "arrowUp",
           color: "#0e7490",
-          text: `Pinned ${pinnedPoint.date}`,
+          text: `${pinnedMarkerLabel} ${pinnedPoint.date}`,
           size: 1.5,
         }
       : null,

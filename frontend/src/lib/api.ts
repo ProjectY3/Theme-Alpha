@@ -19,16 +19,36 @@ export interface Stock {
   rank: number;
 }
 
+export interface ConfiguredThemeStock {
+  code: string;
+  name: string;
+  market: "sh" | "sz";
+}
+
+export interface ThemeStocksResponse {
+  theme: string;
+  display_name: string;
+  stocks: ConfiguredThemeStock[];
+  total: number;
+}
+
 export interface IndexPoint {
   date: string;
   index_value: number;
   change_pct: number;
 }
 
-export async function fetchThemes(): Promise<Theme[]> {
-  const res = await fetch(`${resolveApiBaseUrl()}/themes`);
+export async function fetchThemes(signal?: AbortSignal): Promise<Theme[]> {
+  const res = await fetch(`${resolveApiBaseUrl()}/themes`, { signal });
+  if (!res.ok) throw new Error("Configured themes unavailable");
   const data = await res.json();
   return data.themes;
+}
+
+export async function fetchThemeStocks(name: string, signal?: AbortSignal): Promise<ThemeStocksResponse> {
+  const res = await fetch(`${resolveApiBaseUrl()}/themes/${encodeURIComponent(name)}/stocks`, { signal });
+  if (!res.ok) throw new Error(`Configured theme ${name} unavailable`);
+  return res.json();
 }
 
 export async function fetchRanking(name: string): Promise<{ stocks: Stock[]; total: number }> {
@@ -119,8 +139,8 @@ export interface StockDetail {
   signals: Signal[];
 }
 
-export async function fetchStockDetail(code: string, days = 60): Promise<StockDetail> {
-  const res = await fetch(`${resolveApiBaseUrl()}/stocks/${code}?days=${days}`);
+export async function fetchStockDetail(code: string, days = 60, signal?: AbortSignal): Promise<StockDetail> {
+  const res = await fetch(`${resolveApiBaseUrl()}/stocks/${code}?days=${days}`, { signal });
   if (!res.ok) throw new Error(`Stock ${code} not found`);
   return res.json();
 }

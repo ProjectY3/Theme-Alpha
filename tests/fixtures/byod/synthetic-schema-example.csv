@@ -1,0 +1,4 @@
+kind,entity_id,date,open,high,low,close,volume,amount,turnover_rate,level,adjustment
+STOCK,DEMO_A,2026-01-02,10,12,9,11,200,2200,2,,RAW
+STOCK,DEMO_B,2026-01-02,20,22,18,21,0,0,,,RAW
+RESEARCH_THEME,DEMO_THEME,2026-01-02,,,,,,,,100,

@@ -1,43 +1,46 @@
+import Link from "next/link";
+
 import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
+import { projectHomepageOutputs } from "@/lib/research-dashboard/home-presentation";
+import type { HomepageCopy } from "@/lib/research-dashboard/homepage";
 
-const OUTPUT_FAMILY = ["Daily Review", "Intraday Assistant", "Report"] as const;
+export function ResearchOutputsSection({
+  workspace,
+  copy,
+}: {
+  workspace: EvidenceWorkspace;
+  copy: HomepageCopy;
+}) {
+  const view = projectHomepageOutputs(workspace);
+  if (view.primary.length === 0) return null;
 
-export function ResearchOutputsSection({ workspace }: { workspace: EvidenceWorkspace | null }) {
-  const report =
-    workspace?.outputs.find((output) => output.id === "report")?.availability ?? "UNAVAILABLE";
+  const labels: Record<EvidenceWorkspace["outputs"][number]["id"], string> = {
+    ranking: copy.outputs.ranking,
+    report: copy.outputs.report,
+    "theme-index": copy.outputs.themeIndex,
+    signals: copy.outputs.signals,
+  };
+
   return (
     <section
       id="research-outputs"
       tabIndex={-1}
-      className="scroll-mt-20 bg-slate-950 px-4 py-14 text-white sm:px-6 lg:px-10"
+      className="header-destination-target research-continuity-section research-outputs-section experience-page"
     >
       <div className="mx-auto max-w-7xl">
-        <p className="font-mono text-xs uppercase tracking-[0.18em] text-cyan-200/70">
-          Research Outputs
-        </p>
-        <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-          One evidence base, three output formats
-        </h2>
-        <div className="mt-8 divide-y divide-white/10 border-y border-white/10">
-          {OUTPUT_FAMILY.map((label, index) => (
-            <article
-              key={label}
-              className="grid gap-2 py-5 sm:grid-cols-[3rem_1fr_auto] sm:items-center"
-            >
-              <span className="font-mono text-xs text-cyan-200/50">0{index + 1}</span>
-              <div>
-                <h3 className="font-semibold">{label}</h3>
-                <p className="mt-1 text-sm text-white/55">
-                  Secondary presentation of persisted research context; it does not alter the
-                  evidence state.
-                </p>
-              </div>
-              <span className="text-xs uppercase tracking-[0.12em] text-white/45">
-                {label === "Report" ? report : "NOT REPRESENTED"}
-              </span>
-            </article>
+        <h2 className="experience-heading text-xl">{copy.outputs.title}</h2>
+        <ul role="list" data-output-destination-rail className="research-destination-rail">
+          {view.primary.map((output) => (
+            <li key={output.id}>
+              <Link
+                href={output.href}
+                className="inline-flex min-h-11 items-center py-3 text-sm font-semibold text-[var(--experience-accent-strong)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--experience-accent-strong)]"
+              >
+                {labels[output.id]}
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );

@@ -72,13 +72,17 @@ test("ranking marks share one exact pointer and keyboard description", () => {
   );
 
   const source = read("src/components/research-evidence/ranking-distribution.tsx");
-  assert.match(source, /const description = rankingMarkDescription\(mark, view\.marks\.length\)/);
+  assert.match(source, /const description = locale === "en"/);
+  assert.match(source, /\? rankingMarkDescription\(mark, denominator\)/);
+  assert.match(source, /localizedCopy\.rank[\s\S]*localizedCopy\.score/);
+  assert.match(source, /const denominator = isPreview \? total \?\? view\.marks\.length : view\.marks\.length/);
   assert.match(source, /aria-label=\{description\}/);
   assert.match(source, /title=\{description\}/);
   assert.match(source, /min-h-11/);
   assert.match(source, /data-ranking-mark-shape/);
   assert.match(source, /hidden text-\[10px\][^\"]*sm:block/);
-  assert.match(source, /className="mt-1 grid/);
+  assert.match(source, /className=\{layoutClass\}/);
+  assert.match(source, /\? "mt-1 grid grid-cols-\[repeat\(auto-fit/);
   assert.match(source, /lg:grid-cols-\[repeat\(91,minmax\(0,1fr\)\)\]/);
   assert.match(source, /href=\{mark\.href\}/);
   assert.match(source, /event\.key === " "/);
@@ -106,9 +110,40 @@ test("empty ranking distribution renders an honest noninteractive state", () => 
     "src/components/research-evidence/ranking-distribution.tsx",
   );
   assert.match(distribution, /if \(!view\.marks\.length\)/);
-  assert.match(distribution, /Ranking distribution unavailable/);
-  assert.match(distribution, /0 persisted subjects/);
+  assert.match(distribution, /localizedCopy\.fullEmpty/);
+  assert.match(distribution, /localizedCopy\.fullEmptyCount/);
   assert.doesNotMatch(distribution, /#\{view\.selected\?\.rank\} \/ 0/);
+});
+
+test("ranking distribution retains bounded preview support outside the compact Homepage entry", () => {
+  const overview = read(
+    "src/components/research-dashboard/evidence-overview.tsx",
+  );
+  const distribution = read(
+    "src/components/research-evidence/ranking-distribution.tsx",
+  );
+  assert.doesNotMatch(overview, /RankingDistribution|rankingPreview|view\.total/);
+  assert.match(overview, /href=\{view\.fullRankingHref\}/);
+  assert.match(distribution, /mode\?: "full" \| "preview"/);
+  assert.match(distribution, /total\?: number/);
+  assert.match(distribution, /mode = "full"/);
+  assert.match(distribution, /const denominator = isPreview \? total \?\? view\.marks\.length : view\.marks\.length/);
+  assert.match(distribution, /rankingMarkDescription\(mark, denominator\)/);
+  assert.match(distribution, /interactiveMarks\[nextIndex\]\.rank \+ " \/ " \+ denominator/);
+
+  const previewCopyStart = distribution.indexOf("const copy = isPreview");
+  const previewCopyEnd = distribution.indexOf("} : {", previewCopyStart);
+  assert.notEqual(previewCopyStart, -1);
+  assert.notEqual(previewCopyEnd, -1);
+  const previewCopy = distribution.slice(previewCopyStart, previewCopyEnd);
+  assert.match(previewCopy, /localizedCopy\.previewSection/);
+  assert.match(previewCopy, /localizedCopy\.previewHeading/);
+  assert.match(previewCopy, /localizedCopy\.previewSubjects/);
+  assert.doesNotMatch(previewCopy, /persisted|exact-date|all subjects|Configured-universe/i);
+
+  const previewLayout = distribution.match(/const layoutClass = isPreview\s*\? "([^"]+)"/)?.[1] ?? "";
+  assert.match(previewLayout, /auto-fit/);
+  assert.doesNotMatch(previewLayout, /repeat\(91/);
 });
 
 test("Batch2 components consume pure projections and preserve canonical navigation", () => {
@@ -122,7 +157,8 @@ test("Batch2 components consume pure projections and preserve canonical navigati
   const distribution=read("src/components/research-evidence/ranking-distribution.tsx");
   assert.match(distribution,/projectRankingDistribution/);
   assert.match(distribution,/moveDistributionFocus/);
-  assert.match(distribution,/<ol[\s\S]+aria-label="All persisted ranking subjects"/);
+  assert.match(distribution,/<ol[\s\S]+aria-label=\{copy\.listLabel\}/);
+  assert.match(distribution,/listLabel: localizedCopy\.fullSubjects/);
   assert.match(distribution,/aria-current=\{mark\.selected \? "true" : undefined\}/);
   assert.match(distribution,/href=\{mark\.href\}/);
   assert.match(distribution,/event\.key === " "/);
@@ -130,19 +166,22 @@ test("Batch2 components consume pure projections and preserve canonical navigati
   assert.doesNotMatch(distribution,/router\.push/);
   assert.doesNotMatch(distribution,/useState/);
   const ranking=read("src/components/research-dashboard/evidence-overview.tsx");
-  assert.match(ranking,/<RankingDistribution/);
+  assert.doesNotMatch(ranking,/RankingDistribution|RankingTable/);
+  assert.match(ranking,/href=\{view\.fullRankingHref\}/);
   const decomposition=read("src/components/research-evidence/score-decomposition.tsx");
   assert.match(decomposition,/<ScoreContributionVisual/);
 });
 
-test("Homepage evidence hierarchy preserves summary, distribution, top subjects, and full ranking", () => {
+test("Homepage evidence hierarchy is a compact ordered secondary link list", () => {
   const source = read("src/components/research-dashboard/evidence-overview.tsx");
-  const ordered = ["<EvidenceUniverseSummary", "<RankingDistribution", "<TopSubjects", "<RankingTable"];
+  const ordered = ["featured?.href", "href={view.fullRankingHref}", 'href="#system-proof"'];
   ordered.reduce((cursor, token) => {
     const next = source.indexOf(token);
     assert.ok(next > cursor, `${token} must preserve the approved order`);
     return next;
   }, -1);
+  assert.doesNotMatch(source, /EvidenceUniverseSummary|RankingDistribution|RankingTable/);
+  assert.doesNotMatch(source, /TopSubjects|top-subjects/);
   assert.doesNotMatch(source, /selected_company|Selected Company|<aside/);
 });
 
@@ -151,24 +190,27 @@ test("ranking distribution keeps native link semantics inside native list items"
   assert.match(source, /<ol[\s\S]+<li[\s\S]+<a/);
   assert.doesNotMatch(source, /<a\s+[\s\S]{0,160}role="listitem"/);
   assert.doesNotMatch(source, /role="list"/);
-  assert.match(source, /<li[\s\S]+aria-label=\{`\$\{description\}; detail unavailable`\}/);
+  assert.match(source, /<li[\s\S]+aria-label=\{`\$\{description\}; \$\{localizedCopy\.detailUnavailable\}`\}/);
 });
 
 test("desktop ranking exposes Rank values and names whole-row links with rank and score", () => {
   const source = read("src/components/research-evidence/ranking-table.tsx");
   assert.doesNotMatch(source, /<span aria-hidden="true">\{item\.rank\}<\/span>/);
-  assert.match(source, /Open rank \$\{item\.rank\}/);
-  assert.match(source, /score \$\{item\.final_score\.toFixed\(3\)\}/);
+  assert.match(source, /\$\{copy\.openRank\} \$\{item\.rank\}/);
+  assert.match(source, /\$\{copy\.score\} \$\{item\.final_score\.toFixed\(3\)\}/);
   assert.match(source, /item\.href &&/);
 });
 
-test("mobile ranking keeps the all-subject distribution before top and full ranking", () => {
+test("mobile Homepage defers dense ranking while full ranking widgets retain touch targets", () => {
   const source = read("src/components/research-dashboard/evidence-overview.tsx");
-  assert.ok(source.indexOf("<RankingDistribution") < source.indexOf("<TopSubjects"));
-  assert.ok(source.indexOf("<TopSubjects") < source.indexOf("<RankingTable"));
+  assert.doesNotMatch(source, /RankingDistribution|RankingTable|rankingPreview/);
+  assert.match(source, /min-h-11/);
+  assert.doesNotMatch(source, /TopSubjects|top-subjects/);
   const distribution = read("src/components/research-evidence/ranking-distribution.tsx");
+  const candidates = read("src/components/research-dashboard/current-candidates.tsx");
   assert.match(distribution, /min-h-11/);
   assert.match(distribution, /lg:grid-cols-\[repeat\(91,minmax\(0,1fr\)\)\]/);
+  assert.match(candidates, /data-supporting-candidates[\s\S]*href=\{supporting\.href\}[\s\S]*min-h-11/);
 });
 
 test("compact factor availability reports DTO order without exposing fallback scores", () => {
@@ -208,11 +250,14 @@ test("detail responsive order follows the approved information architecture", ()
   const source = read("src/components/research-dashboard/stock-research-dashboard.tsx");
   const markers = [
     "<CompanyHeader",
-    "<ResearchExplanation",
     'id="price-activity"',
-    "<EngineScorePanel",
+    "<ResearchExplanation",
+    'data-secondary-screen="theme"',
     'id="market-context"',
+    'data-secondary-screen="evidence"',
+    "<EvidenceList",
     'id="timeline"',
+    "<RelatedCandidates",
     'id="raw-evidence"',
   ];
   let cursor = -1;
@@ -221,7 +266,8 @@ test("detail responsive order follows the approved information architecture", ()
     assert.ok(next > cursor, `${marker} must follow the preceding mobile section`);
     cursor = next;
   }
-  assert.match(source, /<ResearchExplanation[\s\S]*id="price-activity"[\s\S]*<EngineScorePanel/);
+  assert.match(source, /id="price-activity"[\s\S]*<ResearchExplanation[\s\S]*data-secondary-screen="theme"[\s\S]*data-secondary-screen="evidence"[\s\S]*<EvidenceList[\s\S]*<KeyEvents[\s\S]*<RelatedCandidates[\s\S]*<RawEvidenceMethodology/);
+  assert.doesNotMatch(source, /EngineScorePanel|WorkspaceStatusRail|score-decomposition|Recorded constraints/);
   assert.doesNotMatch(source, /\border-(?:first|last|none|\[)/);
 });
 
@@ -341,15 +387,27 @@ test("workspace loading animations honor reduced motion and content does not dep
   assert.doesNotMatch(all, /auto-scroll|parallax|particle|animate-spin|animate-bounce/i);
 });
 
-test("programmatic and visualization focus remains visibly owned", () => {
-  for (const relative of [
-    "src/components/research-evidence/workspace-shell.tsx",
-    "src/components/research-dashboard/company-header.tsx",
-  ]) {
-    const source = read(relative);
-    assert.match(source, /id="research-workspace-heading"[\s\S]*focus:outline focus:outline-2/);
-    assert.doesNotMatch(source, /id="research-workspace-heading"[^>]*outline-none/);
-  }
+test("programmatic stock heading focus is visible without an input-like colored rectangle", () => {
+  const source = read("src/components/research-dashboard/company-header.tsx");
+  const heading = source.match(/<h1[\s\S]*?id="research-workspace-heading"[\s\S]*?<\/h1>/)?.[0] ?? "";
+  assert.match(heading, /tabIndex=\{-1\}/);
+  assert.match(heading, /focus:outline focus:outline-2 focus:outline-transparent/);
+  assert.match(heading, /focus-visible:underline/);
+  assert.match(heading, /focus-visible:decoration-\[var\(--ta-cyan\)\]/);
+  assert.match(heading, /focus-visible:underline-offset-8/);
+  assert.doesNotMatch(heading, /focus(?:-visible)?:outline-(?:cyan|sky|blue|teal)/);
+  assert.doesNotMatch(heading, /outline-none/);
+
+  const workspaceStyles = read("src/components/research-workspace/workspace.module.css");
+  const genericFocusRule = workspaceStyles.indexOf(".shell :global(a:focus-visible)");
+  const headingFocusRule = workspaceStyles.indexOf(".primaryChart :global(#research-workspace-heading:focus-visible)");
+  assert.notEqual(genericFocusRule, -1);
+  assert.notEqual(headingFocusRule, -1);
+  assert.match(workspaceStyles, /\.primaryChart :global\(\[data-price-identity\]\)[\s\S]*\.primaryChart :global\(#research-workspace-heading:focus-visible\)\s*\{[\s\S]*?outline:\s*2px solid var\(--ta-cyan\);[\s\S]*?outline-offset:\s*0\.35rem;[\s\S]*?\}/);
+
+  const evidenceShell = read("src/components/research-evidence/workspace-shell.tsx");
+  assert.match(evidenceShell, /id="research-workspace-heading"[\s\S]*focus:outline focus:outline-2/);
+  assert.doesNotMatch(evidenceShell, /id="research-workspace-heading"[^>]*outline-none/);
 
   for (const relative of [
     "src/components/research-dashboard/interactive-price-activity.tsx",
@@ -365,22 +423,20 @@ test("programmatic and visualization focus remains visibly owned", () => {
 });
 
 test("wide evidence tables are locally scrollable instead of overflowing the page", () => {
-  for (const relative of [
-    "src/components/research-dashboard/interactive-price-activity.tsx",
-    "src/components/research-evidence/theme-context.tsx",
-  ]) {
-    const source = read(relative);
-    assert.match(source, /overflow-x-auto/);
-    assert.match(source, /tabIndex=\{0\}/);
-    assert.match(source, /aria-label="(?:Scrollable|Exact price range)/);
-  }
+  const price = read("src/components/research-dashboard/interactive-price-activity.tsx");
+  assert.doesNotMatch(price, /<table|overflow-x-auto|copy\.exactRecords/);
+  assert.match(price, /data-chart-chrome/);
+  const theme = read("src/components/research-evidence/theme-context.tsx");
+  assert.match(theme, /overflow-x-auto/);
+  assert.match(theme, /tabIndex=\{0\}/);
+  assert.match(theme, /aria-label=\{copy\.scrollableRecords\}|aria-label="(?:Scrollable|Exact price range)/);
   const company = read("src/components/research-dashboard/stock-research-dashboard.tsx");
   const raw = read("src/components/research-dashboard/raw-evidence-methodology.tsx");
   assert.match(company, /<CompanyHeader/);
   assert.equal((raw.match(/<FactorEvidence/g) ?? []).length, 0);
   assert.equal((raw.match(/projectRawEvidenceAudit\(/g) ?? []).length, 1);
   assert.match(raw, /factor\.inputs\.map/);
-  assert.match(company, /grid min-w-0 gap-6 lg:grid-cols-2/);
+  assert.match(company, /workspaceStyles\.evidenceSecondaryGroups/);
   assert.match(read("src/components/research-evidence/market-context.tsx"), /<div className="min-w-0">/);
   assert.match(read("src/components/research-evidence/theme-context.tsx"), /<div className="min-w-0">/);
 });

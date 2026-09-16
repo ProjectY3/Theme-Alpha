@@ -19,3 +19,5 @@ frontend/.test-build-assistant/
 frontend/.test-build-deployment-config/
 .DS_Store
 Thumbs.db
+/.demo/
+frontend/.test-build*/

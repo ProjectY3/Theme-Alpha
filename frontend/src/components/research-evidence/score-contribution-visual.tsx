@@ -1,18 +1,18 @@
 import type { ScoreEvidence } from "@/lib/research-evidence/contract";
 import { projectScoreContribution } from "@/lib/research-evidence/score-visualization";
-import type { EngineScoreView } from "@/lib/research-dashboard/stock-presentation";
+import { ENGINE_SCORE_CONTRIBUTION_COPY, type EngineScoreView } from "@/lib/research-dashboard/stock-presentation";
 
 type ContributionView = ReturnType<typeof projectScoreContribution>;
 
 export function EngineScoreContributionVisual({ view }: { view: EngineScoreView }) {
   if (!view.availableDimensions.length) {
-    return <p className="mt-4 text-sm text-slate-600">No available evidence dimensions for the primary score view.</p>;
+    return <p className="mt-4 text-sm text-slate-600">{ENGINE_SCORE_CONTRIBUTION_COPY.empty}</p>;
   }
   const maximum = Math.max(...view.availableDimensions.map((item) => Math.abs(item.contribution)), 1);
   return (
-    <div className="mt-4" aria-label="Available evidence dimensions">
+    <div className="mt-4" aria-label={ENGINE_SCORE_CONTRIBUTION_COPY.ariaLabel}>
       <p className="text-xs text-slate-500">
-        Rails show available persisted dimensions only. They are not asserted to sum to the persisted final score.
+        {ENGINE_SCORE_CONTRIBUTION_COPY.description}
       </p>
       <ul className="mt-3 space-y-3">
         {view.availableDimensions.map((item) => (

@@ -7,25 +7,25 @@ export function TopSubjects({ subjects, theme, date }: { subjects: Subject[]; th
   return (
     <section aria-labelledby="top-subjects-heading" className="py-6">
       <div className="flex items-end justify-between gap-4">
-        <h2 id="top-subjects-heading" className="text-xl font-semibold">Top Subjects</h2>
-        <span className="text-xs text-slate-500">Persisted backend order</span>
+        <div><p className="experience-kicker">Top Subjects</p><h2 id="top-subjects-heading" className="experience-heading mt-2 text-xl">Current Candidates</h2></div>
+        <span className="text-xs text-[var(--experience-ink-muted)]">Leading subjects in the current ranking</span>
       </div>
       {subjects.length ? (
-        <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <ol className="experience-rule mt-3 divide-y border-y">
           {subjects.map((subject) => (
             <li key={subject.code}>
               <ResearchSubjectLink code={subject.code} name={subject.name} theme={theme} date={date}
                 resolvedHref={subject.href}
                 ariaLabel={"Open " + subject.name + " research snapshot"}
-                className="block min-h-24 border border-slate-300 p-3 outline-offset-2 transition-colors hover:border-cyan-700 focus-visible:outline-2 motion-reduce:transition-none">
-                <span className="flex items-center justify-between gap-2 font-mono text-xs text-slate-500"><span>#{subject.rank}</span><span>{subject.rating}</span></span>
-                <strong className="mt-2 block text-sm">{subject.name}</strong>
-                <span className="mt-1 block font-mono text-xs text-slate-500">{subject.code} / {subject.final_score.toFixed(3)}</span>
+                className="grid min-h-11 grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 py-3 outline-offset-2 focus-visible:outline-2">
+                <span className="font-mono text-xs text-[var(--experience-ink-muted)]">#{subject.rank}</span>
+                <span><strong className="block text-sm">{subject.name}</strong><span className="font-mono text-xs text-[var(--experience-ink-muted)]">{subject.code}</span></span>
+                <span className="font-mono text-xs text-[var(--experience-ink-muted)]">{subject.rating} · {subject.final_score.toFixed(3)}</span>
               </ResearchSubjectLink>
             </li>
           ))}
         </ol>
-      ) : <p className="mt-3 text-sm text-slate-500">No persisted subjects are available.</p>}
+      ) : <p className="mt-3 text-sm text-slate-500">No current candidates are available.</p>}
     </section>
   );
 }

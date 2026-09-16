@@ -1,45 +1,35 @@
 "use client";
 
-import type { EvidenceWorkspace, TimelineItem } from "@/lib/research-evidence/contract";
-import { MarketContext } from "@/components/research-evidence/market-context";
+import { useEffect, useRef } from "react";
+import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
 import { PriceMarketStructure } from "@/components/research-evidence/price-market-structure";
-import { ThemeContext } from "@/components/research-evidence/theme-context";
+import {
+  WorkspaceAnalysis,
+  WorkspaceOpening,
+  WorkspacePrimaryChart,
+  WorkspaceShell,
+} from "@/components/research-workspace/workspace-shell";
+import { getWorkspaceCopy, type WorkspaceLocale } from "@/components/research-workspace/workspace-locale";
+import { WorkspaceNavigation } from "@/components/research-workspace/workspace-navigation";
+import { SecondaryIntelligence, SecondaryRelative } from "@/components/research-workspace/secondary-analytics";
+import { SecondaryRelationship } from "@/components/research-workspace/secondary-relationship";
+import { projectSecondaryAnalytics, projectSecondaryRelative } from "@/lib/research-dashboard/secondary-analytics";
+import secondaryStyles from "@/components/research-workspace/secondary-analytics.module.css";
 import { useLinkedInspection } from "@/hooks/use-linked-inspection";
+import { projectHistoricalTimelinePresentation } from "@/lib/research-dashboard/key-events";
 import { CompanyHeader } from "./company-header";
-import { EngineScorePanel } from "./engine-score-panel";
-import { HistoricalInspectionSummary } from "./historical-inspection-summary";
 import { KeyEvents } from "./key-events";
-import { LinkedInspectionPanel } from "./linked-inspection-panel";
-import { RawEvidenceMethodology } from "./raw-evidence-methodology";
-import { ResearchExplanation } from "./research-explanation";
-
-const sectionClass = "scroll-mt-24 border-b border-slate-300 py-6";
-function HistoricalRecord({ record }: { record: TimelineItem }) {
-  return (
-    <div className="border-l-2 border-cyan-700 bg-white px-4 py-3">
-      <p className="font-mono text-xs font-semibold">{record.date} · {record.type}</p>
-      <p className="mt-1 text-sm font-semibold">{record.title}</p>
-      <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
-        {record.facts.map((fact) => (
-          <div key={`${record.id}-${fact.label}`}>
-            <dt className="text-slate-500">{fact.label.replaceAll("_", " ")}</dt>
-            <dd className="font-mono">{fact.value ?? "Unavailable"}{fact.unit ? ` ${fact.unit}` : ""}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-2 text-xs text-slate-500">Sources: {record.source_refs.join(" · ") || "None persisted"}</p>
-    </div>
-  );
-}
-
+import type { KeyEventActionMode } from "./key-events-action";
 export function StockResearchDashboard({
   workspace,
   theme,
+  locale = "zh",
 }: {
   workspace: EvidenceWorkspace;
   theme: string;
+  locale?: WorkspaceLocale;
 }) {
-  const company = workspace.selected_company;
+  const workspaceCopy = getWorkspaceCopy(locale);
   const {
     priceProjection,
     snapshot,
@@ -47,93 +37,111 @@ export function StockResearchDashboard({
     returnToSnapshot,
   } = useLinkedInspection(workspace);
   const current = snapshot.mode === "CURRENT_SNAPSHOT";
+  const metrics = projectSecondaryAnalytics(priceProjection.points, snapshot.date);
+  const relative = projectSecondaryRelative(metrics.stock, workspace.theme_context?.index_availability === "AVAILABLE" ? workspace.theme_context.index_history : [], snapshot.date);
+  const historicalTimeline = current
+    ? []
+    : projectHistoricalTimelinePresentation(workspace, snapshot.eventRecords, snapshot.date, locale);
+  const selectedPrice = workspace.selected_company.price;
+  const changePct = selectedPrice?.change_pct ?? "";
+  const timelineFocusFrame = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timelineFocusFrame.current !== null) cancelAnimationFrame(timelineFocusFrame.current);
+  }, []);
+  const inspectableTimelineDates = priceProjection.points.map((point) => point.date);
+  const focusTimelineDate = (date: string, mode: KeyEventActionMode) => {
+    if (!inspectableTimelineDates.includes(date)) return;
+    if (mode === "historical-inspection") pin(date);
+    if (timelineFocusFrame.current !== null) cancelAnimationFrame(timelineFocusFrame.current);
+    timelineFocusFrame.current = requestAnimationFrame(() => {
+      timelineFocusFrame.current = null;
+      document.querySelector<HTMLElement>("[data-price-chart-owner]")?.focus({ preventScroll: false });
+    });
+  };
   return (
-    <div className="mx-auto min-h-screen max-w-[1540px] bg-slate-50 px-4 pb-16 pt-20 text-slate-950 sm:px-6 sm:pt-24 lg:px-8">
-      <CompanyHeader
-        workspace={workspace}
+    <WorkspaceShell
+      locale={locale}
+      navigation={<WorkspaceNavigation
+        date={workspace.research_date}
+        locale={locale}
         theme={theme}
-        inspectionMode={snapshot.mode}
-        inspectionDate={snapshot.date}
-      />
-      {workspace.warnings.length > 0 && current && (
-        <aside aria-label="Recorded constraints" className="border-b border-amber-300 bg-amber-50 px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-wider">Recorded constraints</p>
-          <ul className="mt-1 space-y-1 text-sm">
-            {workspace.warnings.map((warning) => <li key={warning.code}>{warning.message}</li>)}
-          </ul>
-        </aside>
-      )}
-      <LinkedInspectionPanel snapshot={snapshot} onReturn={returnToSnapshot} />
-      {current
-        ? <ResearchExplanation workspace={workspace} />
-        : <HistoricalInspectionSummary snapshot={snapshot} />}
+      />}
+    >
+      <div className="experience-page mx-auto min-h-screen max-w-[1540px] pb-16 pt-20 sm:pt-24">
+        <div data-secondary-screen="opening">
+        <WorkspaceOpening locale={locale}>
+          <WorkspacePrimaryChart locale={locale}>
+            <CompanyHeader workspace={workspace} theme={theme} inspectionMode={snapshot.mode} inspectionDate={snapshot.date} locale={locale} />
+            <section
+              id="price-activity"
+              data-price-activity-target
+              data-open={selectedPrice?.open ?? ""}
+              data-high={selectedPrice?.high ?? ""}
+              data-low={selectedPrice?.low ?? ""}
+              data-close={selectedPrice?.close ?? ""}
+              data-volume={selectedPrice?.volume ?? ""}
+              data-amount={selectedPrice?.amount ?? ""}
+              data-change-pct={changePct}
+              tabIndex={-1}
+              className="experience-section-dense min-w-0 scroll-mt-[calc(8rem+env(safe-area-inset-top))]"
+            >
+              <PriceMarketStructure
+                workspace={workspace}
+                view={priceProjection}
+                selectedDate={snapshot.date}
+                onPinDate={pin}
+                onReturnLatest={current ? undefined : returnToSnapshot}
+                locale={locale}
+              />
+            </section>
+          </WorkspacePrimaryChart>
 
-      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,0.75fr)]">
-        <section id="price-activity" tabIndex={-1} className="min-w-0 scroll-mt-24 border-b border-slate-300 py-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-cyan-800">
-            {current ? "Current snapshot" : `Selected · ${snapshot.date}`}
-          </p>
-          <h2 className="mb-3 mt-1 text-2xl font-semibold tracking-tight">Interactive Price &amp; Activity</h2>
-          <PriceMarketStructure
-            workspace={workspace}
-            view={priceProjection}
-            selectedDate={snapshot.date}
-            onPinDate={pin}
-          />
-        </section>
-        {current ? (
-          <EngineScorePanel score={company.score} />
-        ) : snapshot.scoreRecord ? (
-          <section id="score-decomposition" className="scroll-mt-24 border-b border-slate-300 py-5">
-            <h2 className="mb-3 text-xl font-semibold">Same-date Engine Score</h2>
-            <HistoricalRecord record={snapshot.scoreRecord} />
+          <WorkspaceAnalysis
+            locale={locale}
+            inspectionMode={snapshot.mode}
+            inspectionDate={snapshot.date}
+          >
+            <SecondaryIntelligence metrics={metrics} relative={relative} locale={locale} />
+          </WorkspaceAnalysis>
+        </WorkspaceOpening>
+        </div>
+
+        <div data-secondary-screen="relative">
+          <section
+            id="market-context"
+            data-context-visualization-target
+            tabIndex={-1}
+            className="scroll-mt-0"
+            style={{ scrollMarginTop: "0px" }}
+          >
+            <SecondaryRelative metrics={metrics} relative={relative} locale={locale} stockName={workspace.selected_company.subject.name} themeName={workspace.theme.display_name || theme} />
           </section>
-        ) : (
-          <section id="score-decomposition" className="scroll-mt-24" aria-label="No same-date Engine Score" />
-        )}
-      </div>
+        </div>
 
-      <section id="market-context" className={sectionClass}>
-        {current ? (
-          <>
-            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-cyan-800">Exact-date context</p>
-            <h2 className="mb-4 mt-1 text-2xl font-semibold tracking-tight">Market &amp; Theme Context</h2>
-            <div className="grid min-w-0 gap-6 lg:grid-cols-2">
-              <MarketContext workspace={workspace} />
-              <ThemeContext workspace={workspace} />
-            </div>
-          </>
-        ) : snapshot.themeRecord || snapshot.marketContext ? (
-          <>
-            <h2 className="mb-3 text-xl font-semibold">Same-date Market &amp; Theme Context</h2>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {snapshot.themeRecord && <HistoricalRecord record={snapshot.themeRecord} />}
-              {snapshot.marketContext && (
-                <div className="border-l-2 border-cyan-700 bg-white px-4 py-3 text-sm">
-                  Market {snapshot.marketContext.status} · {snapshot.marketContext.date}
+        <section
+          id="evidence"
+          data-secondary-screen="relationships"
+          className="min-w-0"
+          tabIndex={-1}
+        >
+          <SecondaryRelationship code={workspace.selected_company.subject.code} name={workspace.selected_company.subject.name} theme={workspace.theme.display_name || theme} locale={locale} />
+          {(current ? workspace.selected_company.rule_events.filter(event=>event.source_refs.length>0).length>=2 : historicalTimeline.length>=2) && <details id="timeline" className={secondaryStyles.supporting} data-evidence-group="timeline">
+            <summary>{workspaceCopy.timeline.title}</summary>
+              {current ? (
+                <KeyEvents workspace={workspace} locale={locale} inspectableDates={inspectableTimelineDates} onLocateDate={focusTimelineDate} />
+              ) : historicalTimeline.length ? (
+                <div data-data-state="REAL_PRODUCT_DATA">
+                  <h2>{workspaceCopy.timeline.title}</h2>
+                  <ol aria-label={workspaceCopy.timeline.title}>
+                    {historicalTimeline.map((event) => (
+                      <li key={event.id}><p>{event.title}</p><p>{event.date}</p></li>
+                    ))}
+                  </ol>
                 </div>
-              )}
-            </div>
-          </>
-        ) : null}
-      </section>
-
-      <section id="timeline" className={sectionClass}>
-        {current ? (
-          <>
-            <KeyEvents workspace={workspace} />
-          </>
-        ) : snapshot.eventRecords.length ? (
-          <>
-            <h2 className="mb-3 text-xl font-semibold">Same-date Key Events</h2>
-            <div className="grid gap-3 md:grid-cols-2">
-              {snapshot.eventRecords.map((record) => <HistoricalRecord key={record.id} record={record} />)}
-            </div>
-          </>
-        ) : null}
-      </section>
-
-      <RawEvidenceMethodology id="raw-evidence" workspace={workspace} current={current} />
-    </div>
+              ) : null}
+          </details>}
+        </section>
+      </div>
+    </WorkspaceShell>
   );
 }

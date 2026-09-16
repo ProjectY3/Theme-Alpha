@@ -4,7 +4,9 @@ import path from "node:path";
 import test from "node:test";
 
 import {
+  PRICE_REVEAL_DURATION_MS,
   projectPriceMarketStructure,
+  resolvePriceRevealFrame,
 } from "../.test-build-research-evidence/research-evidence/price-presentation.js";
 import {
   TIMELINE_FILTERS,
@@ -34,6 +36,8 @@ import {
   PAGE_ANCHORS,
   buildEvidenceHref,
   detailFocusDecision,
+  resolveDetailReadyFocus,
+  resolveMountedDetailFocusTarget,
 } from "../.test-build-research-evidence/research-evidence/navigation.js";
 
 const frontend = path.resolve(import.meta.dirname, "..");
@@ -78,7 +82,7 @@ test("detail route is a Next 16 server Suspense shell", () => {
   assert.doesNotMatch(client, /fetchStockDetail|fetchSignals|calculate|movingAverage|candlestick/);
 });
 
-test("detail workspace owns the six current-snapshot anchors in required DOM order", () => {
+test("detail workspace preserves legacy anchors while ordinary composition omits score audit UI", () => {
   assert.deepEqual(PAGE_ANCHORS.detail, [
     "evidence-summary",
     "price-activity",
@@ -94,22 +98,96 @@ test("detail workspace owns the six current-snapshot anchors in required DOM ord
   const source = read("src/components/research-dashboard/stock-research-dashboard.tsx");
   const raw = read("src/components/research-dashboard/raw-evidence-methodology.tsx");
   const explanation = read("src/components/research-dashboard/research-explanation.tsx");
+  const presentation = read("src/lib/research-dashboard/stock-presentation.ts");
   const score = read("src/components/research-dashboard/engine-score-panel.tsx");
   assert.match(explanation, /id="evidence-summary"/);
   assert.match(score, /id="score-decomposition"/);
-  const ordered = ["<CompanyHeader", "<ResearchExplanation", "id=\"price-activity\"", "<EngineScorePanel", "id=\"market-context\"", "id=\"timeline\"", "id=\"raw-evidence\""];
+  const ordered = [
+    "<CompanyHeader",
+    'id="price-activity"',
+    "<ResearchExplanation",
+    'data-secondary-screen="theme"',
+    'id="market-context"',
+    'data-secondary-screen="evidence"',
+    "<EvidenceList",
+    'id="timeline"',
+    "<RelatedCandidates",
+    'id="raw-evidence"',
+  ];
   let cursor = -1;
   for (const id of ordered) {
     const next = source.indexOf(id);
     assert.ok(next > cursor, `${id} must follow the preceding section`);
     cursor = next;
   }
-  assert.doesNotMatch(source, /id="ranking"|<OutputLinks/);
-  assert.match(explanation, /projectResearchExplanation/);
-  assert.match(explanation, /view\.primaryItems\.map/);
+  assert.doesNotMatch(source, /id="ranking"|<OutputLinks|EngineScorePanel|WorkspaceStatusRail|score-decomposition|Recorded constraints/);
+  assert.match(explanation, /projectWorkspaceAnalysis\(workspace, locale\)/);
+  assert.match(explanation, /getWorkspaceCopy\(locale\)/);
+  assert.match(explanation, /data-ai-analysis/);
+  assert.equal((explanation.match(/data-ai-analysis-section/g) ?? []).length, 4);
+  let analysisCursor = -1;
+  for (const label of ["copy.aiAnalysis.fundFlow", "copy.aiAnalysis.position", "copy.aiAnalysis.catalyst", "copy.aiAnalysis.watch"]) {
+    const next = explanation.indexOf(label);
+    assert.ok(next > analysisCursor, `${label} must follow the preceding AI Analysis section`);
+    analysisCursor = next;
+  }
+  assert.match(explanation, /copy\.aiAnalysis\.fundFlowPending/);
+  assert.match(explanation, /copy\.aiAnalysis\.positionPending/);
+  assert.match(explanation, /copy\.aiAnalysis\.catalystPending/);
+  assert.match(explanation, /items=\{presentation\.watchNext\}/);
+  assert.match(presentation, /workspace\.selected_company\.evidence_summary/);
+  assert.match(presentation, /item\.category === "SUPPORT"[\s\S]*item\.category === "CONTEXT"/);
+  assert.match(presentation, /item\.category === "CONSTRAINT"[\s\S]*item\.category === "DATA_GAP"/);
+  assert.match(presentation, /WorkspaceAnalysisSemantic/);
+  assert.match(presentation, /resolveWorkspaceAnalysisChartRange/);
+  assert.doesNotMatch(presentation.slice(presentation.indexOf("export function projectWorkspaceAnalysis"), presentation.indexOf("export function projectPresentationAvailability")), /workspace\.conclusion|final_score|\.rank/);
+  assert.match(presentation, /index_history\.length > 1/);
+  assert.doesNotMatch(explanation, /workspace\.conclusion\.summary|projectStockResearchSnapshot|final_score|rating|unavailable_factors|contribution/);
+  assert.doesNotMatch(explanation, /view\.primaryItems\.map/);
+  assert.doesNotMatch(explanation, /grid-cols-4|repeat\(4/);
+  assert.doesNotMatch(explanation, /\.sort\(|\.reverse\(/);
   assert.match(raw, /audit\.evidenceSummary\.map/);
   assert.match(raw, /sourceRefs/);
+  for (const [label, metric] of [
+    ["Stock coverage", "stockRows"],
+    ["Score coverage", "scoreRows"],
+    ["Market index coverage", "marketIndices"],
+    ["Theme index coverage", "themeIndex"],
+  ]) {
+    assert.match(raw, new RegExp(`label: "${label}", metric: audit\\.coverage\\.${metric}`));
+  }
+  assert.match(raw, /coverageRows\.map/);
+  assert.match(raw, /<dl[^>]*data-raw-coverage-audit/);
+  assert.match(raw, /formatRawCoverageMetric\(row\.metric\)/);
   assert.match(raw, /id="raw-evidence-disclosure"/);
+});
+
+test("current Stock Detail pairs the primary chart with four-part AI Analysis while historical inspection stays separate", () => {
+  const dashboard = read("src/components/research-dashboard/stock-research-dashboard.tsx");
+  const explanation = read("src/components/research-dashboard/research-explanation.tsx");
+  const historical = read("src/components/research-dashboard/historical-inspection-summary.tsx");
+  const header = read("src/components/research-dashboard/company-header.tsx");
+  const navigation = read("src/components/research-workspace/workspace-navigation.tsx");
+  const context = read("src/components/research-dashboard/snapshot-context.tsx");
+
+  assert.match(explanation, /projectWorkspaceAnalysis\(workspace, locale\)/);
+  assert.match(explanation, /getWorkspaceCopy\(locale\)/);
+  assert.match(explanation, /data-ai-analysis/);
+  assert.equal((explanation.match(/data-ai-analysis-section/g) ?? []).length, 4);
+  assert.doesNotMatch(header, /Persisted engine score|Configured-universe relative rating/);
+  assert.doesNotMatch(header, /score\?\.rank|score\.final_score|grid-cols-\[minmax\(0,1fr\)_auto\]/);
+  assert.match(navigation, /locale === "zh" \? "返回" : "Back"/);
+  assert.match(navigation, /data-secondary-back/);
+  assert.match(header, /company\.subject\.code/);
+  assert.match(header, /workspace\.theme\.display_name/);
+  assert.match(context, /getWorkspaceCopy\(locale\)/);
+  assert.match(context, /projectWorkspaceResearchContext\(workspace\)/);
+  assert.match(context, /copy\.coverage\[context\.coverageState\]/);
+  assert.match(context, /formatHomepageResearchState\(locale, context\.researchState\)/);
+  assert.doesNotMatch(context, /final_score|\.rank|methodology_fingerprint|unavailable_factors/);
+  assert.doesNotMatch(historical, /projectWorkspaceAnalysis|projectHomepageBriefing|projectHomepageCandidates|getHomepageCopy|getWorkspaceCopy/);
+  assert.match(dashboard, /\{current && <WorkspaceAnalysis[\s\S]*<ResearchExplanation workspace=\{workspace\} locale=\{locale\} \/>[\s\S]*<\/WorkspaceAnalysis>\}/);
+  assert.doesNotMatch(dashboard, /<HistoricalInspectionSummary|<LinkedInspectionPanel/);
 });
 
 test("detail focus decisions preserve current anchors and deterministically map legacy anchors", () => {
@@ -171,6 +249,38 @@ test("price projection consumes only exact timeline PRICE grammar", () => {
   assert.doesNotMatch(source, /PriceEvidence|selected_company\.price|fetchStockDetail|candlestick|interpolat|synthetic/i);
 });
 
+test("B2 price reveal is bounded, immutable, and Reduced Motion resolves directly to the final frame", () => {
+  assert.ok(PRICE_REVEAL_DURATION_MS >= 800 && PRICE_REVEAL_DURATION_MS <= 1500);
+  assert.deepEqual(resolvePriceRevealFrame(0, false), {
+    state: "initial",
+    progress: 0,
+    candleCoverLeftPercent: 0,
+    activityCoverBottomPercent: 0,
+  });
+  assert.deepEqual(resolvePriceRevealFrame(0.5, false), {
+    state: "revealing",
+    progress: 0.5,
+    candleCoverLeftPercent: 50,
+    activityCoverBottomPercent: 50,
+  });
+  assert.deepEqual(resolvePriceRevealFrame(1, false), {
+    state: "final",
+    progress: 1,
+    candleCoverLeftPercent: 100,
+    activityCoverBottomPercent: 100,
+  });
+  assert.deepEqual(resolvePriceRevealFrame(0, true), resolvePriceRevealFrame(1, false));
+  assert.deepEqual(resolvePriceRevealFrame(Number.NaN, false), resolvePriceRevealFrame(0, false));
+  assert.ok(Object.isFrozen(resolvePriceRevealFrame(0.5, false)));
+
+  const timeline = priceTimeline();
+  const before = structuredClone(timeline);
+  const view = projectPriceMarketStructure(timeline);
+  resolvePriceRevealFrame(0.5, false);
+  assert.deepEqual(timeline, before);
+  assert.equal(view.state === "available" && view.points.length, 1);
+});
+
 test("interactive price activity renders exact candles, volume, and semantic rows", () => {
   const component = read(
     "src/components/research-dashboard/interactive-price-activity.tsx",
@@ -183,18 +293,34 @@ test("interactive price activity renders exact candles, volume, and semantic row
   assert.match(component, /HistogramSeries/);
   assert.match(component, /projectChartChronology/);
   assert.match(component, /data-price-chart-owner/);
-  assert.match(component, /Unavailable/);
-  assert.match(component, /point\.volume\?\.toLocaleString\(\) \?\? "Unavailable"/);
-  assert.match(component, /<table/);
-  assert.match(component, /Trading Activity, not capital flow/);
-  assert.equal((component.match(/tabIndex=\{0\}/g) ?? []).length, 2);
+    assert.match(component, /copy\.unavailable/);
+    assert.match(component, /point\.volume\?\.toLocaleString\(\) \?\? copy\.unavailable/);
+  assert.doesNotMatch(component, /<table|copy\.exactRecords|copy\.coverageAudit/);
+  assert.match(component, /data-chart-chrome[\s\S]*point\.open[\s\S]*point\.amount/);
+  assert.match(component, /mode=\{chartState\.previewPoint \? "preview" : onReturnLatest \? "selected" : "latest"\}/);
+  assert.match(component, /\{onReturnLatest && \([\s\S]*data-pinned-inspection-date[\s\S]*copy\.returnToSnapshot/);
+  assert.match(component, /const pinnedMarker = useMemo\([\s\S]*\(\) => onReturnLatest[\s\S]*:\s*null/);
+    assert.match(component, /copy\.activityDisclaimer/);
+  assert.match(component, /createWorkspaceEntranceCoordinator/);
+  assert.match(component, /coordinator\?\.subscribe\(applySnapshot\)/);
+  assert.match(component, /resolvePriceRevealFrame/);
+  assert.match(component, /data-price-reveal-state/);
+  assert.match(component, /data-price-candle-reveal-mask/);
+  assert.match(component, /data-price-activity-reveal-mask/);
+  assert.match(component, /aria-hidden="true"/);
+  assert.match(component, /pointer-events-none/);
+  assert.match(component, /applySnapshot[\s\S]*snapshot\.klineProgress[\s\S]*snapshot\.volumeProgress/);
+  assert.match(component, /coordinator\?\.resolveChart\(\{[\s\S]*activityAvailable:/);
+  assert.match(component, /coordinator\?\.resolveChartError\(\)/);
+  assert.doesNotMatch(component, /Promise\.all\(|\.animate\(/);
+  assert.doesNotMatch(component, /(?:candles|volume)\.setData\([^)]*slice\(/);
+  assert.doesNotMatch(component, /point\.(?:open|high|low|close|volume)\s*\*/);
+  assert.equal((component.match(/tabIndex=\{0\}/g) ?? []).length, 1);
   assert.doesNotMatch(wrapper, /projectPriceMarketStructure/);
   assert.match(wrapper, /<InteractivePriceActivity/);
-  assert.match(wrapper, /workspace\.selected_company\.price/);
-  assert.match(wrapper, /Persisted history range/);
-  assert.match(wrapper, /Market-cap availability/);
-  assert.match(wrapper, /Scale heuristic input, not valuation evidence/);
-  assert.match(wrapper, /Price history unavailable/);
+  assert.doesNotMatch(wrapper, /workspace\.selected_company\.price|copy\.historyRange|copy\.marketCapAvailability|<details/);
+  assert.doesNotMatch(wrapper, /copy\.scaleAuditNote|coverageAudit/);
+  assert.match(wrapper, /copy\.priceUnavailable/);
   assert.doesNotMatch(wrapper, /鈥|路|�/);
 });
 
@@ -539,6 +665,39 @@ test("timeline keeps an always-available semantic audit alternative", () => {
   assert.match(visual, /record\.facts\.map/);
   assert.match(visual, /record\.source_refs/);
   assert.doesNotMatch(visual, /data-timeline-semantic-audit[^>]*md:hidden/);
+});
+
+test("F4 retired score hash opens the lazy Raw audit and focuses its mounted target", () => {
+  const dashboard = read("src/components/research-dashboard/stock-research-dashboard.tsx");
+  const raw = read("src/components/research-dashboard/raw-evidence-methodology.tsx");
+  const score = detailFocusDecision("#score-decomposition");
+  assert.deepEqual(score, {
+    targetId: "raw-evidence",
+    disclosureId: "raw-evidence-disclosure",
+    internalTargetId: "raw-evidence-methodology-heading",
+    scroll: true,
+  });
+  assert.equal(resolveMountedDetailFocusTarget(score, false), null);
+  assert.equal(resolveDetailReadyFocus("#score-decomposition", "#score-decomposition"), "#score-decomposition");
+  assert.equal(resolveMountedDetailFocusTarget(score, true), "raw-evidence-methodology-heading");
+  assert.match(raw, /"#score-decomposition"/);
+  assert.match(raw, /RAW_HASHES\.has\(window\.location\.hash\)/);
+  assert.match(raw, /STOCK_DETAIL_TARGET_READY_EVENT/);
+  assert.doesNotMatch(dashboard, /EngineScorePanel|id="score-decomposition"/);
+});
+
+test("F4 retired conclusion hash resolves directly to the mounted AI owner", () => {
+  const explanation = read("src/components/research-dashboard/research-explanation.tsx");
+  const conclusion = detailFocusDecision("#conclusion");
+  assert.deepEqual(conclusion, {
+    targetId: "evidence-summary",
+    disclosureId: null,
+    internalTargetId: null,
+    scroll: true,
+  });
+  assert.match(explanation, /<section id="evidence-summary"/);
+  assert.equal(resolveMountedDetailFocusTarget(conclusion, false), "evidence-summary");
+  assert.equal(resolveDetailReadyFocus("#conclusion", "#conclusion"), null);
 });
 
 test("neutral theme components hide fallback scores from the primary evidence view", () => {

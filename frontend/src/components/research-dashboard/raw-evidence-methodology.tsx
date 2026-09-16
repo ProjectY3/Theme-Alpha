@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
 import { persistedTimelineEventIds } from "@/lib/research-evidence/timeline";
 import { STOCK_DETAIL_FOCUS_REQUEST_EVENT, STOCK_DETAIL_TARGET_READY_EVENT } from "@/lib/research-evidence/navigation";
@@ -8,13 +8,25 @@ import { ConclusionPanel } from "@/components/research-evidence/conclusion-panel
 import { EvidenceTimeline } from "@/components/research-evidence/evidence-timeline";
 import { RuleEvaluations } from "@/components/research-evidence/rule-evaluations";
 import { SourceList } from "@/components/research-evidence/source-list";
-import { projectRawEvidenceAudit } from "@/lib/research-dashboard/stock-presentation";
+import { formatRawCoverageMetric, projectRawEvidenceAudit } from "@/lib/research-dashboard/stock-presentation";
+import { getWorkspaceCopy, type WorkspaceLocale } from "@/components/research-workspace/workspace-locale";
 
-const RAW_HASHES = new Set(["#raw-evidence", "#triggered-rules", "#provenance"]);
+const RAW_HASHES = new Set([
+  "#raw-evidence",
+  "#score-decomposition",
+  "#triggered-rules",
+  "#provenance",
+]);
 
 function RawEvidenceContent({ workspace, current }: { workspace: EvidenceWorkspace; current: boolean }) {
   const company = workspace.selected_company;
   const audit = projectRawEvidenceAudit(workspace);
+  const coverageRows = [
+    { label: "Stock coverage", metric: audit.coverage.stockRows },
+    { label: "Score coverage", metric: audit.coverage.scoreRows },
+    { label: "Market index coverage", metric: audit.coverage.marketIndices },
+    { label: "Theme index coverage", metric: audit.coverage.themeIndex },
+  ];
   return (
     <>
       {!current && (
@@ -48,6 +60,14 @@ function RawEvidenceContent({ workspace, current }: { workspace: EvidenceWorkspa
         <h2 id="raw-evidence-contract-heading" className="text-lg font-semibold">Request and contract audit</h2>
         <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="font-semibold">Schema version</dt><dd>{audit.schemaVersion}</dd></div><div><dt className="font-semibold">Methodology version</dt><dd>{audit.methodologyVersion}</dd></div><div><dt className="font-semibold">Pipeline version</dt><dd>{audit.pipelineVersion ?? "Unavailable"} · {audit.pipelineVersionAvailability}</dd></div><div><dt className="font-semibold">Methodology fingerprint</dt><dd className="break-all font-mono">{audit.methodologyFingerprint}</dd></div><div><dt className="font-semibold">Requested date resolution</dt><dd>{audit.request.requestedDate ?? "Not supplied"} · {audit.request.dateResolution}</dd></div><div><dt className="font-semibold">Requested code resolution</dt><dd>{audit.request.requestedCode ?? "Not supplied"} · {audit.request.codeResolution}</dd></div>
+        </dl>
+        <dl data-raw-coverage-audit className="mt-4 grid gap-3 border-t border-slate-200 pt-3 text-xs sm:grid-cols-2">
+          {coverageRows.map((row) => (
+            <div key={row.label}>
+              <dt className="font-semibold">{row.label}</dt>
+              <dd>{formatRawCoverageMetric(row.metric)}</dd>
+            </div>
+          ))}
         </dl>
       </section>
       <section aria-labelledby="raw-evidence-methodology-heading">
@@ -92,8 +112,21 @@ function RawEvidenceContent({ workspace, current }: { workspace: EvidenceWorkspa
   );
 }
 
-export function RawEvidenceMethodology({ id, workspace, current }: { id: string; workspace: EvidenceWorkspace; current: boolean }) {
+export function RawEvidenceMethodology({
+  id,
+  workspace,
+  current,
+  locale,
+  historicalContextAudit,
+}: {
+  id: string;
+  workspace: EvidenceWorkspace;
+  current: boolean;
+  locale: WorkspaceLocale;
+  historicalContextAudit?: ReactNode;
+}) {
   const [mountAudit, setMountAudit] = useState(false);
+  const copy = getWorkspaceCopy(locale).rawEvidence;
   useEffect(() => {
     const mountForHash = (hash: string) => { if (RAW_HASHES.has(hash)) setMountAudit(true); };
     const syncHash = () => mountForHash(window.location.hash);
@@ -113,13 +146,14 @@ export function RawEvidenceMethodology({ id, workspace, current }: { id: string;
     }));
   }, [mountAudit]);
   return (
-    <section id={id} className="scroll-mt-24 py-6">
-      <details id="raw-evidence-disclosure" className="border border-slate-300 bg-white" onToggle={(event) => { if (event.currentTarget.open) setMountAudit(true); }}>
-        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 px-4 py-3 font-semibold focus-visible:outline-2">
-          <span>Raw Evidence / Methodology</span><span className="text-xs font-normal text-slate-500">Audit detail</span>
+    <section id={id} className="experience-section-dense scroll-mt-24">
+      <details id="raw-evidence-disclosure" className="experience-rule border-t" onToggle={(event) => { if (event.currentTarget.open) setMountAudit(true); }}>
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3 font-semibold focus-visible:outline-2">
+          <span>{copy.label}</span><span className="text-xs font-normal text-[var(--experience-ink-muted)]">{copy.detail}</span>
         </summary>
         {mountAudit && (
-          <div className="space-y-8 border-t border-slate-200 p-4 sm:p-6">
+          <div className="experience-rule space-y-6 border-t py-4">
+            {historicalContextAudit}
             <RawEvidenceContent workspace={workspace} current={current} />
           </div>
         )}

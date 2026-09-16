@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "outDir": ".test-build/homepage-v4",
+    "rootDir": "src/lib",
+    "target": "ES2020"
+  },
+  "files": [
+    "src/lib/research-dashboard/home-presentation.ts",
+    "src/lib/research-dashboard/homepage.ts",
+    "src/lib/research-dashboard/navigation.ts",
+    "src/lib/research-dashboard/stock-presentation.ts",
+    "src/lib/research-evidence/contract.ts"
+  ],
+  "include": [],
+  "exclude": ["node_modules", ".next"]
+}

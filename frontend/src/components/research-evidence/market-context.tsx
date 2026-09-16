@@ -1,13 +1,13 @@
 import type { EvidenceWorkspace } from "@/lib/research-evidence/contract";
 import { projectMarketContext } from "@/lib/research-evidence/detail-presentation";
-import { projectMarketStatusVisualization } from "@/lib/research-dashboard/stock-presentation";
+import { projectMarketDetailPresentation, projectMarketStatusVisualization, projectPresentationAvailability } from "@/lib/research-dashboard/stock-presentation";
 
 const statusY = { GREEN: 72, YELLOW: 53, ORANGE: 34, RED: 15 } as const;
 
 function MarketStateTrajectory({ context }: { context: NonNullable<EvidenceWorkspace["market_context"]> }) {
   const trajectory = projectMarketStatusVisualization(context);
   if (!trajectory.points.length) {
-    return <p data-market-state-trajectory className="mt-4 text-sm text-slate-600">Persisted market history is unavailable.</p>;
+    return <p data-market-state-trajectory className="mt-4 text-sm text-slate-600">No market history is recorded for this snapshot.</p>;
   }
   const coordinates = trajectory.points.map((point, index) => ({
     ...point,
@@ -22,7 +22,7 @@ function MarketStateTrajectory({ context }: { context: NonNullable<EvidenceWorks
       </figcaption>
       <svg viewBox="0 0 100 86" className="mt-2 h-24 w-full" role="img" aria-labelledby="market-trajectory-title market-trajectory-description">
         <title id="market-trajectory-title">Market state trajectory</title>
-        <desc id="market-trajectory-description">Persisted categorical market states from earlier at left to later at right, with the current date marked by a ring.</desc>
+        <desc id="market-trajectory-description">Recorded categorical market states from earlier at left to later at right, with the current date marked by a ring.</desc>
         <polyline points={coordinates.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-slate-400" />
         {coordinates.map((point, index) => (
           <g key={point.date}>
@@ -39,19 +39,19 @@ function MarketStateTrajectory({ context }: { context: NonNullable<EvidenceWorks
   );
 }
 
-export function MarketContext({ workspace }: { workspace: EvidenceWorkspace }) {
+export function MarketContext({ workspace, showTrajectory = true }: { workspace: EvidenceWorkspace; showTrajectory?: boolean }) {
   const context = workspace.market_context;
-  if (!context) return <p className="text-sm text-slate-600">Exact-date market context is unavailable.</p>;
+  if (!context) return <p className="text-sm text-slate-600">No exact-date market context is recorded.</p>;
   const view = projectMarketContext(context);
   return (
     <div className="min-w-0">
       <div data-market-primary className="border-l-2 border-cyan-700 pl-4">
         <p className="text-[10px] uppercase text-slate-500">Market state · Weighted change</p>
-        <div className="mt-1 flex items-baseline gap-4"><p className="text-xl font-semibold">{context.status}</p><p className="font-mono text-lg">{view.weightedChangePct === null ? "Unavailable" : `${view.weightedChangePct.toFixed(2)}%`}</p></div>
-        <p className="mt-1 text-xs text-slate-500">{context.date} · {context.availability} · {context.evidence_quality}</p>
-        {context.detail && <p className="mt-2 text-sm text-slate-600">{context.detail}</p>}
+        <div className="mt-1 flex items-baseline gap-4"><p className="text-xl font-semibold">{context.status}</p><p className="font-mono text-lg">{view.weightedChangePct === null ? "Not recorded" : `${view.weightedChangePct.toFixed(2)}%`}</p></div>
+        <p className="mt-1 text-xs text-slate-500">{context.date} · {projectPresentationAvailability(context.availability)} · {context.evidence_quality}</p>
+        {context.detail && <p className="mt-2 text-sm text-slate-600">{projectMarketDetailPresentation(context.detail)}</p>}
       </div>
-      <MarketStateTrajectory context={context} />
+      {showTrajectory && <MarketStateTrajectory context={context} />}
       <details data-market-audit className="mt-2">
         <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Five-index exact values and history</summary>
         <dl data-market-indices className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-5">

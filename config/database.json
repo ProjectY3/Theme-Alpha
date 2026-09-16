@@ -1,7 +1,0 @@
-{
-  "db_path": "data/theme_alpha.db",
-  "tables": {
-    "daily_quotes": "stock_daily",
-    "theme_index": "theme_index"
-  }
-}

@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "CommonJS", "moduleResolution": "Node",
+    "strict": true, "esModuleInterop": true, "skipLibCheck": true,
+    "outDir": ".test-build-byod", "rootDir": "src", "lib": ["ES2023", "DOM"],
+    "baseUrl": ".", "paths": {"@/*": ["./src/*"]}, "incremental": false
+  },
+  "include": ["src/lib/byod/*.ts"]
+}

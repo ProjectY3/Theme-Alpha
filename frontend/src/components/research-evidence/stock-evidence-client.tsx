@@ -1,18 +1,21 @@
 "use client";
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { buildHomeSectionHref } from "@/lib/research-dashboard/navigation";
 import { EvidenceClientError, fetchResearchEvidence } from "@/lib/research-evidence/client";
 import { beginEvidenceRequest, cancelEvidenceRequest, focusTargetForState, initialEvidenceRequestState, initialRequestLifecycle, reduceEvidenceRequest, shouldApplyRequestSuccessFocus, type EvidenceRequestLifecycle } from "@/lib/research-evidence/request-machine";
 import { STOCK_DETAIL_FOCUS_REQUEST_EVENT, STOCK_DETAIL_TARGET_READY_EVENT, detailFocusDecision, resolveDetailReadyFocus, resolveMountedDetailFocusTarget, scheduleOwnedFocus, shouldApplyMountedDetailFocus } from "@/lib/research-evidence/navigation";
 import { StockResearchDashboard } from "@/components/research-dashboard/stock-research-dashboard";
+import { resolveProductRouteLocale } from "@/lib/research-dashboard/homepage";
 import { RequestStatePanel } from "./request-state-panel";
 export function StockEvidenceClient({ code }: {
     code: string;
 }) {
     const search = useSearchParams();
+    const pathname = usePathname();
     const theme = search.get("theme") ?? "AI";
     const date = search.get("date") ?? undefined;
+    const locale = resolveProductRouteLocale(pathname, search.getAll("lang"));
     const [state, dispatch] = useReducer(reduceEvidenceRequest, initialEvidenceRequestState);
     const sequence = useRef(0);
     const lifecycle = useRef<EvidenceRequestLifecycle>(initialRequestLifecycle);
@@ -40,7 +43,7 @@ export function StockEvidenceClient({ code }: {
         const focusLocation = (hash = window.location.hash) => {
             const decision = detailFocusDecision(hash);
             if ("homeSection" in decision) {
-                window.location.replace(buildHomeSectionHref({ theme, date, section: "research-outputs" }));
+                window.location.replace(buildHomeSectionHref({ theme, date, lang: locale, section: "research-outputs" }));
                 return;
             }
             scheduleFocus(() => {
@@ -83,8 +86,8 @@ export function StockEvidenceClient({ code }: {
             window.removeEventListener(STOCK_DETAIL_TARGET_READY_EVENT, targetReady);
             if (focusFrame.current !== null) { cancelAnimationFrame(focusFrame.current); focusFrame.current = null; }
         };
-    }, [date, state, theme]);
+    }, [date, locale, state, theme]);
     if (state.kind === "data")
-        return <StockResearchDashboard workspace={state.workspace} theme={theme}/>;
-    return <div className="mx-auto min-h-screen max-w-[1540px] px-4 pt-24 sm:px-6"><RequestStatePanel state={state} onRetry={load}/></div>;
+        return <StockResearchDashboard workspace={state.workspace} theme={theme} locale={locale}/>;
+    return <div className="mx-auto min-h-screen max-w-[1540px] px-4 pt-24 sm:px-6"><RequestStatePanel state={state} onRetry={load} locale={locale}/></div>;
 }

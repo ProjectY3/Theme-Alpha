@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "CommonJS", "moduleResolution": "Node",
+    "strict": true, "esModuleInterop": true, "skipLibCheck": true,
+    "outDir": ".test-build-provider", "rootDir": "src", "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "baseUrl": ".", "paths": {"@/*": ["./src/*"]}, "incremental": false,
+    "jsx": "react-jsx"
+  },
+  "include": ["src/lib/byod/provider-*.ts"]
+}

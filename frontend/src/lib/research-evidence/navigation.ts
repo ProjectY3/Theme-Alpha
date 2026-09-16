@@ -1,5 +1,6 @@
 import {
   STOCK_DETAIL_ANCHORS,
+  STOCK_WORKSPACE_SEARCH_TARGET_ID,
   buildHomeSectionHref,
   buildStockDetailHref,
 } from "../research-dashboard/navigation";
@@ -55,7 +56,8 @@ export function requestSameHashDetailFocus(
     target.pathname !== current.pathname ||
     target.search !== current.search ||
     target.hash !== current.hash ||
-    !(PAGE_ANCHORS.detail as readonly string[]).includes(targetId)
+    !(PAGE_ANCHORS.detail as readonly string[]).includes(targetId) &&
+    targetId !== STOCK_WORKSPACE_SEARCH_TARGET_ID
   ) {
     return false;
   }
